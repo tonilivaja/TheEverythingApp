@@ -1,0 +1,104 @@
+# TheEverythingApp
+
+A personal assistant app for a single user. It currently tracks habits; more features are planned.
+
+- **Backend**: .NET 10 Web API with PostgreSQL, in `src/`
+- **Frontend**: none at the moment. The earlier React client was removed, and a Blazor frontend is planned. Until it exists, the app is used through the API browser.
+
+This file explains how to run and use the app on a local Windows machine. Project internals are documented in [AGENTS.md](AGENTS.md) and the skill it links to.
+
+## Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), for the database
+
+## First-time setup
+
+Run these once, from the repository root.
+
+1. Install the EF Core command-line tool:
+   ```
+   dotnet tool install --global dotnet-ef
+   ```
+2. Trust the local HTTPS development certificate:
+   ```
+   dotnet dev-certs https --trust
+   ```
+
+## Start the app
+
+Two things must run: the database and the API.
+
+### 1. Database
+
+```
+docker compose -f docker/docker-compose.yml up -d
+```
+
+This starts PostgreSQL 17 on port 5432. The data is kept in a Docker volume, so it survives a restart.
+
+The first time, and after every new migration, create or update the tables:
+
+```
+dotnet ef database update --project src/TheEverythingApp.Infrastructure --startup-project src/TheEverythingApp.WebAPI
+```
+
+### 2. API
+
+```
+dotnet run --project src/TheEverythingApp.WebAPI --launch-profile https
+```
+
+The API listens on `https://localhost:7126`. Use the `https` profile; the session cookie is marked `Secure`, and the addresses below use HTTPS.
+
+## Use the app
+
+Open the API browser at `https://localhost:7126/scalar/v1`. Every operation below is a request you send from there.
+
+### Create an account and sign in
+
+1. Call `POST /api/auth/register` with a username (3 to 15 characters) and a password (at least 6 characters). Registering does not sign you in.
+2. Call `POST /api/auth/login` with the same username and password. The browser now keeps the session cookie, and the other endpoints work.
+3. `GET /api/auth/me` shows who you are signed in as. `POST /api/auth/logout` signs you out.
+
+You stay signed in for 24 hours. After that, call `POST /api/auth/login` again.
+
+### Habits
+
+- **Create a habit**: `POST /api/habits` with a name (up to 25 characters), an optional description, and a tracking type:
+  - `Binary`: you either did it or you did not.
+  - `Quantified`: it has a target value and a unit, for example 5 km.
+- **List, change or delete habits**: `GET /api/habits` (add `?includeInactive=true` to include inactive ones), `PUT /api/habits/{id}`, `DELETE /api/habits/{id}`. The tracking type cannot be changed after creation, and deleting a habit deletes its entries.
+- **Mark a habit as done**: `POST /api/habits/{id}/entries` with the date, optionally notes (up to 500 characters), and for Quantified habits optionally the actual value. Each habit can have one entry per day. To undo, call `DELETE /api/habits/{id}/entries/{entryId}`.
+- **See past entries**: `GET /api/habits/{id}/entries`, optionally with `?from=` and `?to=` dates.
+- **See statistics**: `GET /api/habits/{id}/stats?today=YYYY-MM-DD`, with your local date. It returns the total number of completions, the current and longest streak, and the completion rate for the last 7 and 30 days.
+
+## Stop the app
+
+- Press `Ctrl+C` in the API terminal.
+- Stop the database:
+  ```
+  docker compose -f docker/docker-compose.yml down
+  ```
+  The data is kept. To delete the data as well, add `-v` to the command.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+|---|---|
+| Endpoints return `401` | You are not signed in, or the 24-hour session has expired. Call `POST /api/auth/login`. |
+| The API fails on startup or on the first request with a database connection error | The database container is not running. Start it with the `docker compose` command above. |
+| The API returns an error that a table does not exist | The migrations were not applied. Run the `dotnet ef database update` command above. |
+| `dotnet ef` is not recognized | The EF Core tool is not installed. See [First-time setup](#first-time-setup). |
+| The browser shows a certificate warning for `https://localhost:7126` | The development certificate is not trusted. Run `dotnet dev-certs https --trust`. |
+| Port 5432 is already in use | Another PostgreSQL instance is running on this machine. Stop it, or change the port in `docker/docker-compose.yml` and in the connection string in `appsettings.Development.json`. |
+
+## Local settings
+
+These values are for local development only and are stored in `src/TheEverythingApp.WebAPI/appsettings.Development.json` and `docker/docker-compose.yml`.
+
+| Setting | Value |
+|---|---|
+| API | `https://localhost:7126` |
+| API browser | `https://localhost:7126/scalar/v1` |
+| Database | `localhost:5432`, database `theeverythingapp`, user `appuser`, password `devpassword123` |

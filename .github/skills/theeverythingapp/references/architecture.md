@@ -5,6 +5,10 @@
 ```
 TheEverythingApp/
 ├── TheEverythingApp.slnx
+├── .editorconfig                # CRLF, final newline, C# style rules (all at suggestion level)
+├── Directory.Build.props        # Shared project settings: net10.0, nullable, implicit usings
+├── Directory.Packages.props     # All NuGet package versions (central package management)
+├── nuget.config                 # Package source: company Artifactory proxy of nuget.org
 ├── .github/
 │   ├── workflows/
 │   │   └── backend.yml          # CI: restore + build on push/PR to main
@@ -16,9 +20,10 @@ TheEverythingApp/
 │   ├── TheEverythingApp.Application/    # Business logic, entities, interfaces, DTOs
 │   ├── TheEverythingApp.Infrastructure/ # EF Core, services, JWT, BCrypt
 │   └── TheEverythingApp.WebAPI/         # Controllers, Program.cs, HTTP layer
-├── tests/                       # Empty — to be added
-└── client/                      # Empty — React frontend to be added
+└── tests/                       # Empty — to be added
 ```
+
+There is no frontend project. The Blazor frontend will be added as a new project; its name and location depend on the hosting model, which is not decided yet (see [roadmap.md](./roadmap.md#frontend-blazor)).
 
 ## Project References
 
@@ -52,17 +57,21 @@ Common/        ← shared cross-cutting concerns
 
 ## Key Packages
 
+Versions are managed centrally in `Directory.Packages.props` in the repository root. Project files list `<PackageReference Include="..." />` without a `Version` attribute. The versions below are a copy for reference; `Directory.Packages.props` is authoritative.
+
+Packages are restored from the company Artifactory proxy of nuget.org, configured in `nuget.config` in the repository root. nuget.org itself is not used as a source.
+
 ### Infrastructure
-- `Microsoft.EntityFrameworkCore` 10.0.3
-- `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.0
-- `BCrypt.Net-Next` 4.0.3
-- `Microsoft.IdentityModel.JsonWebTokens` 8.7.0
+- `Microsoft.EntityFrameworkCore` 10.0.12
+- `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.3
+- `BCrypt.Net-Next` 4.2.0
+- `Microsoft.IdentityModel.JsonWebTokens` 8.23.0
 
 ### WebAPI
-- `Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.3
-- `Microsoft.AspNetCore.OpenApi` 10.0.3
-- `Scalar.AspNetCore` 2.4.1
-- `Microsoft.EntityFrameworkCore.Design` 10.0.3
+- `Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.12
+- `Microsoft.AspNetCore.OpenApi` 10.0.12
+- `Scalar.AspNetCore` 2.17.14
+- `Microsoft.EntityFrameworkCore.Design` 10.0.12
 
 ## Database
 
@@ -73,12 +82,29 @@ Common/        ← shared cross-cutting concerns
 
 ## Authentication
 
-- JWT Bearer tokens
+- JWT, delivered in an httpOnly cookie named `jwt` — never in a response body and never in an `Authorization` header
+- The JwtBearer handler is still used for validation; `OnMessageReceived` in `Program.cs` sets the token from `Request.Cookies["jwt"]`. A token sent as `Authorization: Bearer ...` is ignored
+- Cookie options (set in `AuthController.SetJwtCookie`): `HttpOnly`, `Secure`, `SameSite=Strict`, expires after 1 day. The cookie lifetime is hard-coded and separate from `Jwt:ExpiryMinutes`; both are 24h today
 - HMAC-SHA256 signing
 - Token claims: `sub` (user ID), `unique_name` (username), `jti`
 - Configured via `Jwt` section in appsettings
 - All feature endpoints use `[Authorize]` attribute
-- Auth endpoints (`/api/auth/register`, `/api/auth/login`) are public
+- Public auth endpoints: `/api/auth/register`, `/api/auth/login`. `/api/auth/me` and `/api/auth/logout` carry `[Authorize]` on the action
+- Controllers read the current user ID from `User.FindFirstValue(ClaimTypes.NameIdentifier)` (the `sub` claim, mapped on the way in)
+
+### Token flow
+
+`AuthService.LoginAsync` only verifies credentials and returns a `LoginResult(UserId, Username)`. The controller then calls `IJwtService.GenerateToken(loginResult)` and writes the cookie. `AuthService` does not depend on `IJwtService`, and `IJwtService` only creates tokens — validation is done by the JwtBearer handler.
+
+## CORS
+
+- Policy `Frontend` in `Program.cs`: single origin from `Cors:AllowedOrigin` (falls back to `http://localhost:5173`), any header, any method, `AllowCredentials()` so the cookie is sent
+- `UseCors("Frontend")` runs before `UseAuthentication`
+- The origin `http://localhost:5173` (in the fallback and in `appsettings.Development.json`) is the Vite dev server of the removed React client. Nothing uses it now. Whether CORS is still needed, and with which origin, depends on the Blazor hosting model
+
+## Frontend
+
+None at the moment. The React client was removed and will be replaced by a Blazor frontend; see [roadmap.md](./roadmap.md#frontend-blazor) for the open decisions. Until then the API is used through the Scalar UI.
 
 ## OpenAPI
 

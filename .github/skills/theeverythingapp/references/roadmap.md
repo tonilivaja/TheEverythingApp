@@ -3,8 +3,39 @@
 ## Priority Order (as discussed)
 
 1. **Habits** ✅ — done
-2. **Frontend** — Vite + React + TypeScript + MUI (client/ folder, empty)
+2. **Frontend (Blazor)** — not started. The React client was removed; the open decisions are listed below
 3. **Tests** — unit + integration test projects (tests/ folder, empty)
+
+## Frontend (Blazor)
+
+On 2026-12-01 the owner decided to build the frontend with Blazor and removed the React + TypeScript client in `client/`. Nothing of the Blazor frontend exists yet.
+
+### Open decisions
+
+| Decision | Options | What it affects |
+|---|---|---|
+| Hosting model | Blazor WebAssembly standalone; Blazor Web App with Server interactivity; Blazor Web App with WebAssembly or Auto interactivity | See below |
+| UI component library | For example MudBlazor, Fluent UI Blazor, or the Bootstrap styling from the template | Look of the app; a package needs the owner's approval |
+| How the frontend gets the DTO types | Reference the `Application` project; move the DTOs into a separate contracts project; or copy them by hand | Whether request and response types can get out of sync with the API. `Application` also contains the entities, which a WebAssembly client would then ship |
+| Project name and location | A new project under `src/`, added to `TheEverythingApp.slnx` | `backend.yml` builds the whole solution, so a project in the solution is built by CI without changes to the workflow |
+
+What the hosting model decides:
+
+- **Auth.** With WebAssembly the browser calls the API, and it sends the httpOnly `jwt` cookie when each request is created with `BrowserRequestCredentials.Include`. With Server interactivity the components run on the server, so an `HttpClient` call to the API does not carry the browser's cookie, and the auth flow has to be designed differently (for example, components call the `Application` services directly and the Blazor app does its own cookie authentication)
+- **Whether the UI uses the Web API at all.** With Server interactivity the components can call the services without HTTP
+- **CORS.** Needed only when the browser calls the API on a different origin. `Cors:AllowedOrigin` still points at `http://localhost:5173`, the removed Vite dev server
+- **Hosting.** Standalone WebAssembly is static files and can go to Azure Static Web Apps. A Blazor Web App is an ASP.NET Core app and runs on Azure Container Apps like the API
+
+### What the frontend has to cover
+
+The removed React client had these, and the Blazor frontend should have them as well:
+
+- Login, register (with a confirm-password field, automatic login after registering, and an "already taken" message on `409`), sign out
+- Restoring the session on load through `GET /api/auth/me`, and redirecting to the login page when there is no session
+- An app shell with a top bar (page title, username, sign out) and a navigation drawer
+- Habits page: list of active habits with a done-today toggle, a create dialog (target value and unit appear for Quantified habits), and a stats panel with totals, streaks and completion rates. All dates are the user's local date
+
+Not built in the React client either, but supported by the API: editing and deleting a habit, showing inactive habits, entry history, and entering `ActualValue` and notes when logging an entry.
 
 ## Planned Feature Domains
 
@@ -105,24 +136,25 @@ Simple task list. No projects, no priorities, no due dates for now — just task
 - **Azure Blob Storage** — for PDF uploads (utility bills)
   - Pattern: API receives upload → streams to Blob → saves URL reference in DB
   - Or: frontend requests SAS URL from API → uploads directly from browser
-- **Frontend (Azure Static Web Apps)** — MUI, React Router, JWT stored in memory/httpOnly cookie, `/api/*` proxy to backend
-- **CI/CD expansion** — Docker build + push to ACR + deploy to Container Apps (backend.yml has stubs ready)
+- **Frontend hosting** — depends on the Blazor hosting model (see [Frontend (Blazor)](#frontend-blazor)). Whatever is chosen, the `SameSite=Strict` `jwt` cookie only works when the frontend and the API are on the same site
+- **CI/CD expansion** — Docker build + push to ACR + deploy to Container Apps (not started; `backend.yml` only restores and builds)
 - **Tests**:
   - Unit tests: `tests/TheEverythingApp.UnitTests/`
   - Integration tests: `tests/TheEverythingApp.IntegrationTests/` — Testcontainers (PostgreSQL), real DB, `WebApplicationFactory`
 - **Global exception handler** — middleware to catch unhandled exceptions and return consistent error responses
-- **Staging environment** — second Container App + Static Web Apps preview environments
+- **Staging environment** — second Container App, plus a staging environment for the frontend once its hosting is chosen
 
 ## Decisions Made
 
 | Decision | Choice | Reason |
 |---|---|---|
 | Auth | Simple JWT, single user | Personal app, no complexity needed |
+| Token storage | httpOnly `jwt` cookie (`Secure`, `SameSite=Strict`) | Not readable from JavaScript; no token handling in the client; session survives a page reload |
+| Frontend framework | Blazor, replacing React + TypeScript (2026-12-01) | Owner's decision; the hosting model and UI component library are still open |
 | Reminders | Not stored in DB | UI shows overdue badges, no push notifications |
 | Stats | Computed on the fly | Single user, max ~1500 entries per habit, Postgres handles it trivially |
 | TrackingType immutable after creation | Yes | Changing it would invalidate existing entries |
 | ORM | EF Core | Migration story is worth it; Dapper available as escape hatch via `FromSqlRaw` |
 | OpenAPI UI | Scalar | Built-in .NET OpenAPI + Scalar; no Swashbuckle |
-| Frontend hosting | Azure Static Web Apps | Free tier, CDN, HTTPS, built-in proxy for `/api/*` |
 | Backend hosting | Azure Container Apps | Scales to zero, cheap, simple Docker deployment |
 | Image registry | Azure Container Registry | Native ACR + Container Apps integration |

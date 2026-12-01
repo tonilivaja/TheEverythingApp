@@ -7,6 +7,7 @@
 - **Entity IDs**: `public int Id { get; private set; }` — DB sets it, application code never sets it
 - **Async**: all service and repository methods are async, suffixed with `Async`
 - **No comments** on obvious code; section dividers `// ── SECTION ───` used in longer files
+- **Code style**: set in `.editorconfig` in the repository root: 4-space indent, file-scoped namespaces, braces on their own line, `var`, no `this.`, `string` over `String`, private fields named `_camelCase`. All rules are at `suggestion` level, so they show in the IDE and do not affect `dotnet build`. Files under `Migrations/` are marked as generated code
 
 ## Entities
 
@@ -52,7 +53,26 @@
 - Business rule violation: throw `InvalidOperationException` from service → caught in controller → `Conflict(new { message })`
 - No global exception handler yet (to be added)
 
+## NuGet Packages
+
+- Versions go in `Directory.Packages.props` as `<PackageVersion Include="..." Version="..." />`, sorted by name
+- Project files reference a package with `<PackageReference Include="..." />` and no `Version` attribute; a `Version` there is a build error
+- Do not add package sources to `nuget.config`. If a package cannot be restored from the Artifactory proxy, report it
+
 ## Dependency Injection
 
 - All infrastructure registrations in `ServiceCollectionExtension.AddInfrastructure()`
 - Called once in `Program.cs` — controllers should never `new` up services
+
+## Auth
+
+- Services return data, not tokens: `AuthService` verifies credentials and returns `LoginResult`; the controller generates the JWT and sets the cookie
+- Cookie handling lives in the controller only (`SetJwtCookie`, `Response.Cookies.Delete("jwt")`)
+- Never put the token in a response body
+- Get the current user ID from `User.FindFirstValue(ClaimTypes.NameIdentifier)`
+
+## Frontend
+
+There are no frontend conventions yet. The React client was removed, and the conventions for the Blazor frontend will be written when its project is created and the hosting model and UI component library are chosen (see [roadmap.md](./roadmap.md#frontend-blazor)).
+
+One rule applies to any client of the API: dates sent to the API (entry dates, the `today` parameter of the stats endpoint) are the user's local calendar date as `YYYY-MM-DD`, not the UTC date. With Blazor Server rendering, `DateTime.Now` is the server's time zone, not the user's.

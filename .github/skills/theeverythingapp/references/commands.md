@@ -17,10 +17,17 @@ docker compose -f docker/docker-compose.yml down
 dotnet run --project src/TheEverythingApp.WebAPI
 ```
 
+This uses the first launch profile (`http`, port 5193 only). To get HTTPS on `https://localhost:7126` as well (the `jwt` cookie is `Secure`, and the Scalar URL below uses HTTPS), run:
+```
+dotnet run --project src/TheEverythingApp.WebAPI --launch-profile https
+```
+
 ### Open Scalar UI
 ```
 https://localhost:7126/scalar/v1
 ```
+
+Protected endpoints need the `jwt` cookie: call `POST /api/auth/login` first from the same browser session. An `Authorization: Bearer` header is not read.
 
 ### Check DB via psql (inside container)
 ```
@@ -51,6 +58,14 @@ dotnet ef migrations remove --project src/TheEverythingApp.Infrastructure --star
 dotnet restore
 ```
 
+Restores from the Artifactory source in `nuget.config`, which is reachable only from the company network.
+
+### Check for newer or vulnerable packages
+```
+dotnet list package --outdated
+dotnet list package --vulnerable --include-transitive
+```
+
 ### Build
 ```
 dotnet build --configuration Release
@@ -71,3 +86,5 @@ dotnet test
 | DB password | `devpassword123` |
 | JWT issuer/audience | `TheEverythingApp` |
 | JWT expiry | 1440 minutes (24h) |
+| API URLs | `https://localhost:7126`, `http://localhost:5193` |
+| CORS allowed origin | `http://localhost:5173` (`Cors:AllowedOrigin`), left over from the removed React client |
