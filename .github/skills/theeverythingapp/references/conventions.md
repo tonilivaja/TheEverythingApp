@@ -58,6 +58,7 @@
 - Versions go in `Directory.Packages.props` as `<PackageVersion Include="..." Version="..." />`, sorted by name
 - Project files reference a package with `<PackageReference Include="..." />` and no `Version` attribute; a `Version` there is a build error
 - Do not add package sources to `nuget.config`. If a package cannot be restored from the Artifactory proxy, report it
+- Keep both `<clear />` elements in `nuget.config` (in `packageSources` and `packageSourceMapping`); see [architecture.md](./architecture.md#key-packages) for why
 
 ## Dependency Injection
 

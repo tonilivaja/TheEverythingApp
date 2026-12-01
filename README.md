@@ -89,6 +89,8 @@ You stay signed in for 24 hours. After that, call `POST /api/auth/login` again.
 | Endpoints return `401` | You are not signed in, or the 24-hour session has expired. Call `POST /api/auth/login`. |
 | The API fails on startup or on the first request with a database connection error | The database container is not running. Start it with the `docker compose` command above. |
 | The API returns an error that a table does not exist | The migrations were not applied. Run the `dotnet ef database update` command above. |
+| `dotnet restore` or `dotnet build` fails with `NU1301` (source cannot be reached) | The packages come from the company Artifactory proxy in `nuget.config`, which is reachable only from the company network. |
+| `dotnet restore` fails with `NU1100` and "PackageSourceMapping is enabled" | The `packageSourceMapping` `<clear />` was removed from `nuget.config`, so a mapping from the user-level `%APPDATA%\NuGet\NuGet.Config` applies. Put it back. |
 | `dotnet ef` is not recognized | The EF Core tool is not installed. See [First-time setup](#first-time-setup). |
 | The browser shows a certificate warning for `https://localhost:7126` | The development certificate is not trusted. Run `dotnet dev-certs https --trust`. |
 | Port 5432 is already in use | Another PostgreSQL instance is running on this machine. Stop it, or change the port in `docker/docker-compose.yml` and in the connection string in `appsettings.Development.json`. |

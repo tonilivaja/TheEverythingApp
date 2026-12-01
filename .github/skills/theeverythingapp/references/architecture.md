@@ -59,7 +59,9 @@ Common/        ← shared cross-cutting concerns
 
 Versions are managed centrally in `Directory.Packages.props` in the repository root. Project files list `<PackageReference Include="..." />` without a `Version` attribute. The versions below are a copy for reference; `Directory.Packages.props` is authoritative.
 
-Packages are restored from the company Artifactory proxy of nuget.org, configured in `nuget.config` in the repository root. nuget.org itself is not used as a source.
+Packages are restored from the company Artifactory proxy of nuget.org, configured in `nuget.config` in the repository root. The company network blocks `api.nuget.org`, so nuget.org itself cannot be used as a source locally. GitHub runners cannot reach Artifactory, so CI has to restore from nuget.org instead. `backend.yml` does not do that yet, and its restore step fails on GitHub until it is changed to `dotnet restore --source https://api.nuget.org/v3/index.json`.
+
+`nuget.config` clears both `packageSources` and `packageSourceMapping`. NuGet merges the repo file with the user-level `%APPDATA%\NuGet\NuGet.Config`. The owner's user-level file maps every package (`*`) to internal company feeds. Without the second `<clear />`, that mapping still applies after the sources are cleared, no source is left for any package, and restore fails with `NU1100`.
 
 ### Infrastructure
 - `Microsoft.EntityFrameworkCore` 10.0.12

@@ -154,3 +154,5 @@ Running the app to check a change by hand is allowed but not required. You may s
 ## CI
 
 [`.github/workflows/backend.yml`](.github/workflows/backend.yml) restores and builds the solution in Release on pushes and pull requests to `main` that touch `src/**`. It does not run tests or deploy yet. A Blazor project added to the solution under `src/` will be built by the same workflow.
+
+The restore step uses `nuget.config`, which points at the company Artifactory. GitHub runners cannot reach it, so the restore fails on GitHub until the step is changed to `dotnet restore --source https://api.nuget.org/v3/index.json`. The workflow also does not run when only `nuget.config` or `Directory.Packages.props` changes, because its `paths` filter lists only `src/**` and the workflow file.

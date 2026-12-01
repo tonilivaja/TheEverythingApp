@@ -58,7 +58,12 @@ dotnet ef migrations remove --project src/TheEverythingApp.Infrastructure --star
 dotnet restore
 ```
 
-Restores from the Artifactory source in `nuget.config`, which is reachable only from the company network.
+Restores from the Artifactory source in `nuget.config`, which is reachable only from the company network. `api.nuget.org` is blocked on that network.
+
+A build can pass while a fresh restore fails, because `obj/` keeps the results of an earlier restore. To check that restore really works, run:
+```
+dotnet restore --force
+```
 
 ### Check for newer or vulnerable packages
 ```
