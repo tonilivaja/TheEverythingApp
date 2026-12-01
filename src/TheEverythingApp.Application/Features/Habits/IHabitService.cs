@@ -12,5 +12,5 @@ public interface IHabitService
     Task<bool> DeleteEntryAsync(int habitId, int entryId);
     Task<IEnumerable<HabitEntryResponse>> GetEntriesAsync(int habitId, DateOnly? from = null, DateOnly? to = null);
 
-    Task<HabitStatsResponse?> GetStatsAsync(int habitId);
+    Task<HabitStatsResponse?> GetStatsAsync(int habitId, DateOnly? today = null);
 }

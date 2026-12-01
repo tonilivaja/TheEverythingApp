@@ -11,4 +11,6 @@ public record RegisterRequest(
     string Password);
 
 public record LoginRequest(string Username, string Password);
-public record AuthResponse(string Token, string Username);
+public record LoginResult(int UserId, string Username);
+public record AuthResponse(string Username);
+public record UserResponse(int Id, string Username);

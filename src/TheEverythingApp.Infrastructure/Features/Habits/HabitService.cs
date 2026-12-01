@@ -150,7 +150,7 @@ public class HabitService : IHabitService
 
     // ── STATISTICS ────────────────────────────────────────────────────────────
 
-    public async Task<HabitStatsResponse?> GetStatsAsync(int habitId)
+    public async Task<HabitStatsResponse?> GetStatsAsync(int habitId, DateOnly? today = null)
     {
         var habit = await _context.Habits
             .AsNoTracking()
@@ -166,17 +166,17 @@ public class HabitService : IHabitService
             .ToListAsync();
 
         var dateSet = new HashSet<DateOnly>(allDates);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var referenceDate = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
         return new HabitStatsResponse(
             HabitId: habitId,
             HabitName: habit.Name,
             TotalCompletions: allDates.Count,
-            CurrentStreak: CalculateCurrentStreak(dateSet, today),
+            CurrentStreak: CalculateCurrentStreak(dateSet, referenceDate),
             LongestStreak: CalculateLongestStreak(allDates),
-            CompletionRateLast7Days: CalculateCompletionRate(dateSet, today, 7),
-            CompletionRateLast30Days: CalculateCompletionRate(dateSet, today, 30),
-            CompletedToday: dateSet.Contains(today));
+            CompletionRateLast7Days: CalculateCompletionRate(dateSet, referenceDate, 7),
+            CompletionRateLast30Days: CalculateCompletionRate(dateSet, referenceDate, 30),
+            CompletedToday: dateSet.Contains(referenceDate));
     }
 
     // ── HELPERS ───────────────────────────────────────────────────────────────

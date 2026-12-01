@@ -89,9 +89,9 @@ public class HabitsController : ControllerBase
     // ── STATISTICS ────────────────────────────────────────────────────────────
 
     [HttpGet("{id:int}/stats")]
-    public async Task<IActionResult> GetStats(int id)
+    public async Task<IActionResult> GetStats(int id, [FromQuery] DateOnly? today = null)
     {
-        var stats = await _habitService.GetStatsAsync(id);
+        var stats = await _habitService.GetStatsAsync(id, today);
         return stats is null ? NotFound() : Ok(stats);
     }
 }

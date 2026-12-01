@@ -7,12 +7,10 @@ namespace TheEverythingApp.Infrastructure.Features.Auth;
 public class AuthService : IAuthService
 {
     private readonly AppDbContext _context;
-    private readonly IJwtService _jwtService;
 
-    public AuthService(AppDbContext context, IJwtService jwtService)
+    public AuthService(AppDbContext context)
     {
         _context = context;
-        _jwtService = jwtService;
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
@@ -29,12 +27,10 @@ public class AuthService : IAuthService
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
 
-        var token = _jwtService.GenerateToken(user);
-
-        return new AuthResponse(token, user.Username);
+        return new AuthResponse(user.Username);
     }
 
-    public async Task<AuthResponse?> LoginAsync(LoginRequest request)
+    public async Task<LoginResult?> LoginAsync(LoginRequest request)
     {
         var user = await _context.Users
             .AsNoTracking()
@@ -43,8 +39,15 @@ public class AuthService : IAuthService
         if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
             return null;
 
-        var token = _jwtService.GenerateToken(user);
+        return new LoginResult(user.Id, user.Username);
+    }
 
-        return new AuthResponse(token, user.Username);
+    public async Task<UserResponse?> GetCurrentUserAsync(int userId)
+    {
+        var user = await _context.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(u => u.Id == userId);
+
+        return user is null ? null : new UserResponse(user.Id, user.Username);
     }
 }
