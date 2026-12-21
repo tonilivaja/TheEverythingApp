@@ -1,4 +1,4 @@
-namespace TheEverythingApp.Application.Features.Habits;
+namespace TheEverythingApp.Contracts.Features.Habits;
 
 /// <summary>
 /// Represents the type of tracking for a habit.
@@ -7,6 +7,6 @@ namespace TheEverythingApp.Application.Features.Habits;
 /// </summary>
 public enum TrackingType
 {
-    Binary,
-    Quantified
+	Binary,
+	Quantified
 }

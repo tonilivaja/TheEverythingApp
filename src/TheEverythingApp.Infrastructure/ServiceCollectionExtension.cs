@@ -8,12 +8,12 @@ namespace TheEverythingApp.Infrastructure;
 
 public static class ServiceCollectionExtension
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services)
-    {
-        services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<IJwtService, JwtService>();
-        services.AddScoped<IHabitService, HabitService>();
+	public static IServiceCollection AddInfrastructure(this IServiceCollection services)
+	{
+		services.AddScoped<IAuthService, AuthService>();
+		services.AddScoped<IJwtService, JwtService>();
+		services.AddScoped<IHabitService, HabitService>();
 
-        return services;
-    }
+		return services;
+	}
 }

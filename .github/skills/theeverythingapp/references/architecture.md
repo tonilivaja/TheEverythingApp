@@ -17,13 +17,14 @@ TheEverythingApp/
 ├── docker/
 │   └── docker-compose.yml       # Local PostgreSQL container
 ├── src/
-│   ├── TheEverythingApp.Application/    # Business logic, entities, interfaces, DTOs
+│   ├── TheEverythingApp.Contracts/      # Request/response DTOs and the enums they use
+│   ├── TheEverythingApp.Application/    # Business logic, entities, interfaces
 │   ├── TheEverythingApp.Infrastructure/ # EF Core, services, JWT, BCrypt
 │   └── TheEverythingApp.WebAPI/         # Controllers, Program.cs, HTTP layer
 └── tests/                       # Empty — to be added
 ```
 
-There is no frontend project. The Blazor frontend will be added as a new project; its name and location depend on the hosting model, which is not decided yet (see [roadmap.md](./roadmap.md#frontend-blazor)).
+There is no frontend project yet. Planned: a Blazor WebAssembly project under `src/` that references `Contracts`, with the WebAPI serving the Blazor files (see [roadmap.md](./roadmap.md#frontend-blazor)).
 
 ## Project References
 
@@ -31,16 +32,20 @@ There is no frontend project. The Blazor frontend will be added as a new project
 WebAPI → Application
 WebAPI → Infrastructure
 Infrastructure → Application
-Application → (nothing external)
+Application → Contracts
+Contracts → (nothing)
 ```
 
-`Application` has zero external NuGet dependencies. It only references .NET BCL.
+`Infrastructure` and `WebAPI` use `Contracts` through their reference to `Application` (project references are transitive in SDK-style projects).
+
+`Contracts` and `Application` have zero external NuGet dependencies. They only reference the .NET base class library. `Contracts` must stay that way, because the planned Blazor WebAssembly project will reference it and everything in it runs in the browser.
 
 ## Layer Responsibilities
 
 | Layer | Responsibility |
 |---|---|
-| `Application` | Entities, DTOs, service interfaces, enums, config models |
+| `Contracts` | Request and response records sent over HTTP, with their validation annotations, and the enums they use (`TrackingType`) |
+| `Application` | Entities, internal records such as `LoginResult`, service interfaces, config models |
 | `Infrastructure` | Service implementations, EF Core DbContext, migrations, EF configs, JWT, BCrypt |
 | `WebAPI` | Controllers, Program.cs, middleware config, HTTP concern only |
 
@@ -59,7 +64,7 @@ Common/        ← shared cross-cutting concerns
 
 Versions are managed centrally in `Directory.Packages.props` in the repository root. Project files list `<PackageReference Include="..." />` without a `Version` attribute. The versions below are a copy for reference; `Directory.Packages.props` is authoritative.
 
-Packages are restored from the company Artifactory proxy of nuget.org, configured in `nuget.config` in the repository root. The company network blocks `api.nuget.org`, so nuget.org itself cannot be used as a source locally. GitHub runners cannot reach Artifactory, so CI has to restore from nuget.org instead. `backend.yml` does not do that yet, and its restore step fails on GitHub until it is changed to `dotnet restore --source https://api.nuget.org/v3/index.json`.
+Packages are restored from the company Artifactory proxy of nuget.org, configured in `nuget.config` in the repository root. The company network blocks `api.nuget.org`, so nuget.org itself cannot be used as a source locally. GitHub runners cannot reach Artifactory, so `backend.yml` restores from nuget.org with `dotnet restore --source https://api.nuget.org/v3/index.json`, which replaces the sources from `nuget.config` for that command.
 
 `nuget.config` clears both `packageSources` and `packageSourceMapping`. NuGet merges the repo file with the user-level `%APPDATA%\NuGet\NuGet.Config`. The owner's user-level file maps every package (`*`) to internal company feeds. Without the second `<clear />`, that mapping still applies after the sources are cleared, no source is left for any package, and restore fails with `NU1100`.
 
@@ -102,11 +107,11 @@ Packages are restored from the company Artifactory proxy of nuget.org, configure
 
 - Policy `Frontend` in `Program.cs`: single origin from `Cors:AllowedOrigin` (falls back to `http://localhost:5173`), any header, any method, `AllowCredentials()` so the cookie is sent
 - `UseCors("Frontend")` runs before `UseAuthentication`
-- The origin `http://localhost:5173` (in the fallback and in `appsettings.Development.json`) is the Vite dev server of the removed React client. Nothing uses it now. Whether CORS is still needed, and with which origin, depends on the Blazor hosting model
+- The origin `http://localhost:5173` (in the fallback and in `appsettings.Development.json`) is the Vite dev server of the removed React client. Nothing uses it now. The planned Blazor frontend is served by the API from the same origin, so the CORS policy will not be needed; removing it needs the owner's approval
 
 ## Frontend
 
-None at the moment. The React client was removed and will be replaced by a Blazor frontend; see [roadmap.md](./roadmap.md#frontend-blazor) for the open decisions. Until then the API is used through the Scalar UI.
+None at the moment. The React client was removed and will be replaced by Blazor WebAssembly served by the API from one Azure Container App; see [roadmap.md](./roadmap.md#frontend-blazor) for the design. Until then the API is used through the Scalar UI.
 
 ## OpenAPI
 

@@ -17,7 +17,7 @@ Single-user authentication. No refresh tokens (personal app — 1440 min expiry)
 
 **DTOs:**
 - `RegisterRequest`, `LoginRequest` — username + password
-- `LoginResult(UserId, Username)` — internal, service → controller; input to `IJwtService.GenerateToken`
+- `LoginResult(UserId, Username)` — internal, service → controller; input to `IJwtService.GenerateToken`. It is in `Application`, not in `Contracts`, because it is never sent over HTTP
 - `AuthResponse(Username)` — register response
 - `UserResponse(Id, Username)` — `/me` response
 
@@ -42,7 +42,7 @@ General-purpose habit tracking. Supports binary (did/didn't) and quantified (how
 **Entities:**
 - `Habit` — `Id (private set)`, `Name`, `Description?`, `TrackingType`, `TargetValue?`, `TargetUnit?`, `IsActive`, `CreatedAt`
 - `HabitEntry` — `Id (private set)`, `HabitId`, `CompletedAt (DateOnly)`, `ActualValue?`, `Notes?`
-- `TrackingType` enum — `Binary`, `Quantified`
+- `TrackingType` enum — `Binary`, `Quantified`. It is in `Contracts`, because the DTOs use it. In JSON it is a number (`0` = `Binary`, `1` = `Quantified`); in the database it is stored as a string
 
 **EF Constraints:**
 - `Habit.Name` — required, max 25 chars, stored as string enum for `TrackingType`

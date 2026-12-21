@@ -10,10 +10,10 @@ A personal assistant hobby app for tracking habits, training, diet, body status,
 
 ## Stack
 - **Backend**: .NET 10 Web API, EF Core + Npgsql (PostgreSQL), JWT auth via httpOnly cookie, Scalar (OpenAPI UI)
-- **Frontend**: none at the moment. The React + TypeScript client in `client/` was removed on 2026-12-01; the frontend will be built with Blazor. The hosting model and the UI component library are not decided yet (see [roadmap.md](./references/roadmap.md#frontend-blazor))
+- **Frontend**: none at the moment. The React + TypeScript client in `client/` was removed on 2026-12-01; the frontend will be Blazor WebAssembly (standalone, installable as a PWA), served by the API from the same origin, with MudBlazor as the UI component library (see [roadmap.md](./references/roadmap.md#frontend-blazor))
 - **Database**: PostgreSQL (Docker locally, Azure Database for PostgreSQL Flexible Server in prod)
 - **CI/CD**: GitHub Actions
-- **Hosting**: Azure Container Apps (backend), Azure Container Registry (images). Frontend hosting depends on the Blazor hosting model and is not decided yet
+- **Hosting**: one Azure Container App for the API and the planned Blazor frontend (scale to zero, default Azure host name), Azure Container Registry (images)
 
 ## Key References
 

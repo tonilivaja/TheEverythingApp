@@ -1,3 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <ProjectReference Include="..\TheEverythingApp.Contracts\TheEverythingApp.Contracts.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -16,7 +16,7 @@ The detailed project knowledge is not in this file. It is kept in a skill at [`.
     ├── features.md           # What is implemented: entities, endpoints, DTOs
     ├── conventions.md        # Coding rules for the backend (entities, DTOs, services, controllers, EF Core)
     ├── commands.md           # Local dev for the API and the database, EF migrations, build commands, dev credentials
-    └── roadmap.md            # Planned features, the open Blazor frontend decisions, and decisions made
+    └── roadmap.md            # Planned features, the Blazor frontend design, and decisions made
 ```
 
 ### How it works
@@ -46,8 +46,8 @@ When the skill and the code disagree, trust the code and fix the skill.
 
 These are covered in full by the skill; they are repeated here because getting them wrong breaks things quickly.
 
-- **Backend only**: the code is in `src/` (three projects: `Application`, `Infrastructure`, `WebAPI`). `tests/` is empty.
-- **No frontend yet**: the React client in `client/` was removed. The Blazor frontend is planned, but its hosting model and UI component library are not decided (see [roadmap.md](.github/skills/theeverythingapp/references/roadmap.md#frontend-blazor)). Do not create a Blazor project or choose these until the owner asks.
+- **Backend only**: the code is in `src/` (four projects: `Contracts`, `Application`, `Infrastructure`, `WebAPI`). `tests/` is empty.
+- **No frontend yet**: the React client in `client/` was removed. The planned frontend is Blazor WebAssembly (PWA), served by the API from the same origin in one Azure Container App, referencing the existing `Contracts` project for the DTOs, with MudBlazor as the UI component library (see [roadmap.md](.github/skills/theeverythingapp/references/roadmap.md#frontend-blazor)). Do not create the projects or add the packages until the owner asks.
 - **Auth is cookie-based**: login sets an httpOnly `jwt` cookie and the API reads the token only from that cookie. The token is never in a response body, and an `Authorization: Bearer` header is ignored.
 - **Local dev**: start the API with `--launch-profile https` (`https://localhost:7126`). Until the frontend exists, the Scalar UI at `https://localhost:7126/scalar/v1` is the only way to use the API.
 - **Prerequisites and first-time setup** (.NET 10 SDK, Docker Desktop, the `dotnet-ef` tool, the trusted HTTPS dev certificate) are in [`README.md`](README.md).
@@ -114,21 +114,22 @@ All text files use CRLF. This project is developed on Windows only. [`.editorcon
 
 ### Keep the API documentation in sync
 
-There is no client to keep in sync at the moment. When an endpoint or DTO changes, update `features.md`. How the Blazor frontend will get the DTO types is an open decision in `roadmap.md`.
+There is no client to keep in sync at the moment. When an endpoint or DTO changes, update `features.md`. The DTOs are in the `Contracts` project; when the Blazor frontend exists, it will reference the same project, so its request and response types cannot differ from the API's.
 
 ## Adding a feature
 
-Every feature is a vertical slice through all three backend projects. Follow this order; details for each step are in [conventions.md](.github/skills/theeverythingapp/references/conventions.md). Habits is the reference implementation.
+Every feature is a vertical slice through all four backend projects. Follow this order; details for each step are in [conventions.md](.github/skills/theeverythingapp/references/conventions.md). Habits is the reference implementation.
 
 **Backend**
 
-1. `Application/Features/{Feature}/`: entities and enums, `{Feature}Dtos.cs`, `I{Feature}Service.cs`
-2. `Infrastructure/Persistence/Configurations/`: one `IEntityTypeConfiguration<T>` per entity
-3. `Infrastructure/Persistence/AppDbContext.cs`: add the `DbSet`s
-4. `Infrastructure/Features/{Feature}/{Feature}Service.cs`: the implementation
-5. `Infrastructure/ServiceCollectionExtension.cs`: register the service as `Scoped`
-6. Migration: ask first, then create it with the command in [commands.md](.github/skills/theeverythingapp/references/commands.md)
-7. `WebAPI/Features/{Feature}/{Feature}Controller.cs`: the endpoints
+1. `Contracts/Features/{Feature}/`: `{Feature}Dtos.cs` with the request and response records, and the enums they use
+2. `Application/Features/{Feature}/`: entities, other enums, `I{Feature}Service.cs`
+3. `Infrastructure/Persistence/Configurations/`: one `IEntityTypeConfiguration<T>` per entity
+4. `Infrastructure/Persistence/AppDbContext.cs`: add the `DbSet`s
+5. `Infrastructure/Features/{Feature}/{Feature}Service.cs`: the implementation
+6. `Infrastructure/ServiceCollectionExtension.cs`: register the service as `Scoped`
+7. Migration: ask first, then create it with the command in [commands.md](.github/skills/theeverythingapp/references/commands.md)
+8. `WebAPI/Features/{Feature}/{Feature}Controller.cs`: the endpoints
 
 **Frontend**
 
@@ -136,8 +137,8 @@ There is no frontend yet, so there are no frontend steps. They will be added her
 
 **Docs**
 
-8. Update the skill: add the feature to `features.md`, remove it from `roadmap.md`, and record any new rule or decision
-9. Update `README.md` if the feature changes how the app is run or used
+9. Update the skill: add the feature to `features.md`, remove it from `roadmap.md`, and record any new rule or decision
+10. Update `README.md` if the feature changes how the app is run or used
 
 ## Definition of done
 
@@ -153,6 +154,6 @@ Running the app to check a change by hand is allowed but not required. You may s
 
 ## CI
 
-[`.github/workflows/backend.yml`](.github/workflows/backend.yml) restores and builds the solution in Release on pushes and pull requests to `main` that touch `src/**`. It does not run tests or deploy yet. A Blazor project added to the solution under `src/` will be built by the same workflow.
+[`.github/workflows/backend.yml`](.github/workflows/backend.yml) restores and builds the solution in Release on pushes and pull requests to `main` that touch `src/**`, the workflow file, `nuget.config`, `Directory.Packages.props`, or `Directory.Build.props`. It does not run tests or deploy yet. A Blazor project added to the solution under `src/` will be built by the same workflow.
 
-The restore step uses `nuget.config`, which points at the company Artifactory. GitHub runners cannot reach it, so the restore fails on GitHub until the step is changed to `dotnet restore --source https://api.nuget.org/v3/index.json`. The workflow also does not run when only `nuget.config` or `Directory.Packages.props` changes, because its `paths` filter lists only `src/**` and the workflow file.
+GitHub runners cannot reach the company Artifactory in `nuget.config`, so the restore step runs `dotnet restore --source https://api.nuget.org/v3/index.json`, which replaces the sources from `nuget.config` for that command. Locally, restore still uses Artifactory, because the company network blocks `api.nuget.org`.

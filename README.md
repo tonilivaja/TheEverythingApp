@@ -3,7 +3,7 @@
 A personal assistant app for a single user. It currently tracks habits; more features are planned.
 
 - **Backend**: .NET 10 Web API with PostgreSQL, in `src/`
-- **Frontend**: none at the moment. The earlier React client was removed, and a Blazor frontend is planned. Until it exists, the app is used through the API browser.
+- **Frontend**: none at the moment. The earlier React client was removed. A Blazor WebAssembly frontend, served by the API, is planned. Until it exists, the app is used through the API browser.
 
 This file explains how to run and use the app on a local Windows machine. Project internals are documented in [AGENTS.md](AGENTS.md) and the skill it links to.
 

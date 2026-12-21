@@ -6,11 +6,17 @@ on:
     paths:
       - "src/**"
       - ".github/workflows/backend.yml"
+      - "nuget.config"
+      - "Directory.Packages.props"
+      - "Directory.Build.props"
   pull_request:
     branches: [main]
     paths:
       - "src/**"
       - ".github/workflows/backend.yml"
+      - "nuget.config"
+      - "Directory.Packages.props"
+      - "Directory.Build.props"
 
 env:
   DOTNET_VERSION: "10.0.x"
@@ -29,8 +35,10 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
+      # nuget.config points at the company Artifactory, which GitHub runners cannot reach.
+      # --source replaces the sources from nuget.config with nuget.org for this command.
       - name: Restore dependencies
-        run: dotnet restore
+        run: dotnet restore --source https://api.nuget.org/v3/index.json
 
       - name: Build
         run: dotnet build --no-restore --configuration Release

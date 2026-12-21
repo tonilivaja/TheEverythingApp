@@ -7,7 +7,7 @@
 - **Entity IDs**: `public int Id { get; private set; }` — DB sets it, application code never sets it
 - **Async**: all service and repository methods are async, suffixed with `Async`
 - **No comments** on obvious code; section dividers `// ── SECTION ───` used in longer files
-- **Code style**: set in `.editorconfig` in the repository root: 4-space indent, file-scoped namespaces, braces on their own line, `var`, no `this.`, `string` over `String`, private fields named `_camelCase`. All rules are at `suggestion` level, so they show in the IDE and do not affect `dotnet build`. Files under `Migrations/` are marked as generated code
+- **Code style**: set in `.editorconfig` in the repository root: tab indentation (tab width 4), file-scoped namespaces, braces on their own line, `var`, no `this.`, `string` over `String`, private fields named `_camelCase`. All rules are at `suggestion` level, so they show in the IDE and do not affect `dotnet build`. Files under `Migrations/` are marked as generated code
 
 ## Entities
 
@@ -18,7 +18,9 @@
 
 ## DTOs
 
-- C# `record` types — one file per feature named `{Feature}Dtos.cs`
+- C# `record` types — one file per feature named `{Feature}Dtos.cs`, in `Contracts/Features/{Feature}/` (namespace `TheEverythingApp.Contracts.Features.{Feature}`)
+- Only types sent over HTTP go into `Contracts`, together with the enums they use. Records passed only between layers (such as `LoginResult`) stay in `Application/Features/{Feature}/`
+- `Contracts` has no NuGet packages and no reference to another project
 - Separate records for each direction and operation: `CreateXRequest`, `UpdateXRequest`, `XResponse`, `XStatsResponse`, etc.
 - Data annotations on request records for validation (`[Required]`, `[MinLength]`, `[MaxLength]`)
 - `[ApiController]` handles model validation automatically — no manual `ModelState.IsValid` checks
@@ -74,6 +76,6 @@
 
 ## Frontend
 
-There are no frontend conventions yet. The React client was removed, and the conventions for the Blazor frontend will be written when its project is created and the hosting model and UI component library are chosen (see [roadmap.md](./roadmap.md#frontend-blazor)).
+There are no frontend conventions yet. The React client was removed, and the conventions for the Blazor WebAssembly frontend will be written when its project is created. The UI component library is MudBlazor (see [roadmap.md](./roadmap.md#frontend-blazor)).
 
-One rule applies to any client of the API: dates sent to the API (entry dates, the `today` parameter of the stats endpoint) are the user's local calendar date as `YYYY-MM-DD`, not the UTC date. With Blazor Server rendering, `DateTime.Now` is the server's time zone, not the user's.
+One rule applies to any client of the API: dates sent to the API (entry dates, the `today` parameter of the stats endpoint) are the user's local calendar date as `YYYY-MM-DD`, not the UTC date. In Blazor WebAssembly, `DateOnly.FromDateTime(DateTime.Now)` gives that date; `DateTime.UtcNow` does not.

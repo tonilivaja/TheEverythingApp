@@ -3,28 +3,45 @@
 ## Priority Order (as discussed)
 
 1. **Habits** ✅ — done
-2. **Frontend (Blazor)** — not started. The React client was removed; the open decisions are listed below
+2. **Frontend (Blazor)** — decided, not started. The React client was removed; the design is below
 3. **Tests** — unit + integration test projects (tests/ folder, empty)
 
 ## Frontend (Blazor)
 
-On 2026-12-01 the owner decided to build the frontend with Blazor and removed the React + TypeScript client in `client/`. Nothing of the Blazor frontend exists yet.
+On 2026-12-01 the owner decided to build the frontend with Blazor and removed the React + TypeScript client in `client/`. The design below was decided the same day. Nothing of it is implemented yet.
 
-### Open decisions
+### Requirements it is based on
 
-| Decision | Options | What it affects |
-|---|---|---|
-| Hosting model | Blazor WebAssembly standalone; Blazor Web App with Server interactivity; Blazor Web App with WebAssembly or Auto interactivity | See below |
-| UI component library | For example MudBlazor, Fluent UI Blazor, or the Bootstrap styling from the template | Look of the app; a package needs the owner's approval |
-| How the frontend gets the DTO types | Reference the `Application` project; move the DTOs into a separate contracts project; or copy them by hand | Whether request and response types can get out of sync with the API. `Application` also contains the entities, which a WebAssembly client would then ship |
-| Project name and location | A new project under `src/`, added to `TheEverythingApp.slnx` | `backend.yml` builds the whole solution, so a project in the solution is built by CI without changes to the workflow |
+- One user, on a laptop and on an iPhone
+- A Web API is wanted in any case, so it can also be used by scripts or other clients
+- Hosted on Azure with the default Azure host names; no custom domain
+- Low cost: scale to zero is preferred over an always-running replica
 
-What the hosting model decides:
+### Decisions
 
-- **Auth.** With WebAssembly the browser calls the API, and it sends the httpOnly `jwt` cookie when each request is created with `BrowserRequestCredentials.Include`. With Server interactivity the components run on the server, so an `HttpClient` call to the API does not carry the browser's cookie, and the auth flow has to be designed differently (for example, components call the `Application` services directly and the Blazor app does its own cookie authentication)
-- **Whether the UI uses the Web API at all.** With Server interactivity the components can call the services without HTTP
-- **CORS.** Needed only when the browser calls the API on a different origin. `Cors:AllowedOrigin` still points at `http://localhost:5173`, the removed Vite dev server
-- **Hosting.** Standalone WebAssembly is static files and can go to Azure Static Web Apps. A Blazor Web App is an ASP.NET Core app and runs on Azure Container Apps like the API
+| Decision | Choice |
+|---|---|
+| Hosting model | Blazor WebAssembly standalone, installable as a PWA (service worker caches the app files) |
+| Hosting | One Azure Container App. The Web API serves the Blazor WebAssembly files as static files next to `/api`. Scale to zero. No Static Web Apps, no custom domain |
+| Auth | The existing httpOnly `jwt` cookie flow, unchanged. The UI and the API are on the same origin, so the cookie is first-party and CORS is not needed |
+| DTO types | The `TheEverythingApp.Contracts` project (done 2026-12-07) holds the request and response records and `TrackingType`. The Blazor project will reference it. The entities stay in `Application` and out of the browser |
+| Projects | A Blazor WebAssembly project under `src/`, added to `TheEverythingApp.slnx`; its name is chosen when it is created. `backend.yml` builds the whole solution, so CI builds it without workflow changes |
+| UI component library | MudBlazor (Material Design). Its built-in charts are used first; a separate chart library is added only for a page that needs more |
+
+### Why
+
+- **WebAssembly over Interactive Server.** iOS suspends background tabs and closes their WebSocket, so an Interactive Server app would show the "reconnecting" overlay nearly every time the app is reopened on the iPhone, and a cold container after scale to zero makes that longer. WebAssembly runs the UI on the device; only data calls need the network. `DateTime.Now` in WebAssembly is the device's local time, which the habit dates need. The combined WebAssembly/Auto render mode was rejected as too complex
+- **One Container App over Static Web Apps + Container Apps.** Without a custom domain, `*.azurestaticapps.net` and `*.azurecontainerapps.io` are different sites. Safari blocks all cross-site cookies by default, so the `jwt` cookie would not be sent. The alternatives were the Static Web Apps Standard plan (linked backend, paid) or keeping the token in JavaScript storage
+- **MudBlazor.** It has every component the planned pages need (layout with app bar and drawer, dialogs, snackbars, date pickers, data grid, basic charts) and built-in dark mode, works with touch and mouse, and is written almost entirely in C#. It is the most widely used Blazor component library, so documentation and examples are easy to find. Radzen Blazor (stronger charts and data grid, less polished on mobile), Fluent UI Blazor (desktop look, fewer components) and the template's plain Bootstrap (every component built by hand) were considered
+- **PWA.** The service worker serves the cached app files, so the UI opens at once even while the container is starting after scale to zero; only the first API call waits. On the iPhone it is installed with Safari → Share → Add to Home Screen
+
+### Consequences to handle during implementation
+
+- The WebAPI project references the Blazor project and serves its files, with a fallback to `index.html` for client-side routes. Unknown `/api/...` routes must still return `404`, not `index.html`
+- The CORS policy and `Cors:AllowedOrigin` are no longer needed (they still point at `http://localhost:5173`). Removing them is an auth/CORS change and needs the owner's approval
+- Local dev runs only the API on the `https` launch profile; it serves the UI and the API on `https://localhost:7126`
+- An installed iPhone PWA has its own cookie storage, separate from Safari, so the user logs in once inside the installed app
+- New NuGet packages (Blazor WebAssembly, the WebAssembly server hosting package, MudBlazor) need the owner's approval when they are added
 
 ### What the frontend has to cover
 
@@ -136,13 +153,13 @@ Simple task list. No projects, no priorities, no due dates for now — just task
 - **Azure Blob Storage** — for PDF uploads (utility bills)
   - Pattern: API receives upload → streams to Blob → saves URL reference in DB
   - Or: frontend requests SAS URL from API → uploads directly from browser
-- **Frontend hosting** — depends on the Blazor hosting model (see [Frontend (Blazor)](#frontend-blazor)). Whatever is chosen, the `SameSite=Strict` `jwt` cookie only works when the frontend and the API are on the same site
+- **Frontend hosting** — the Blazor WebAssembly files are served by the API's Container App (see [Frontend (Blazor)](#frontend-blazor)); no separate frontend hosting
 - **CI/CD expansion** — Docker build + push to ACR + deploy to Container Apps (not started; `backend.yml` only restores and builds)
 - **Tests**:
   - Unit tests: `tests/TheEverythingApp.UnitTests/`
   - Integration tests: `tests/TheEverythingApp.IntegrationTests/` — Testcontainers (PostgreSQL), real DB, `WebApplicationFactory`
 - **Global exception handler** — middleware to catch unhandled exceptions and return consistent error responses
-- **Staging environment** — second Container App, plus a staging environment for the frontend once its hosting is chosen
+- **Staging environment** — a second Container App (it contains both the API and the frontend)
 
 ## Decisions Made
 
@@ -150,7 +167,11 @@ Simple task list. No projects, no priorities, no due dates for now — just task
 |---|---|---|
 | Auth | Simple JWT, single user | Personal app, no complexity needed |
 | Token storage | httpOnly `jwt` cookie (`Secure`, `SameSite=Strict`) | Not readable from JavaScript; no token handling in the client; session survives a page reload |
-| Frontend framework | Blazor, replacing React + TypeScript (2026-12-01) | Owner's decision; the hosting model and UI component library are still open |
+| Frontend framework | Blazor, replacing React + TypeScript (2026-12-01) | Owner's decision |
+| Blazor hosting model | WebAssembly standalone, as a PWA | Works on the iPhone without a live connection; see [Frontend (Blazor)](#frontend-blazor) |
+| Frontend hosting | Served by the API's Container App, same origin | No custom domain; Safari blocks cross-site cookies; no CORS needed |
+| Frontend DTO types | Shared contracts project | Client and API use the same records; entities stay out of the browser |
+| UI component library | MudBlazor | Covers all planned components, works on phone and laptop, largest Blazor community |
 | Reminders | Not stored in DB | UI shows overdue badges, no push notifications |
 | Stats | Computed on the fly | Single user, max ~1500 entries per habit, Postgres handles it trivially |
 | TrackingType immutable after creation | Yes | Changing it would invalidate existing entries |
