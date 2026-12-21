@@ -31,7 +31,14 @@ Single-user authentication. No refresh tokens (personal app — 1440 min expiry)
 
 ## Frontend
 
-None at the moment. The React client in `client/` was removed on 2026-12-01 and will be replaced by a Blazor frontend (see [roadmap.md](./roadmap.md#frontend-blazor)). The endpoints below can be called from the Scalar UI.
+`TheEverythingApp.Web`, served by the API at `/`. It has only the app shell so far:
+
+- An app bar with the app name
+- `/`: a placeholder home page
+- A "Not found" page for any route that does not exist
+- Installable as a PWA (manifest, icons, a service worker that caches the app files in the published build)
+
+There are no login or feature pages yet, so the endpoints below are still used from the Scalar UI. The pages to build are listed in [roadmap.md](./roadmap.md#what-the-frontend-has-to-cover).
 
 ---
 

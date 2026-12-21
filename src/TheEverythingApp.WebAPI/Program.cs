@@ -69,6 +69,8 @@ if (app.Environment.IsDevelopment())
 {
 	app.MapOpenApi();
 	app.MapScalarApiReference();
+	// Lets Visual Studio and VS Code debug the Blazor app in the browser.
+	app.UseWebAssemblyDebugging();
 }
 
 app.UseHttpsRedirection();
@@ -76,6 +78,13 @@ app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Serves the Blazor WebAssembly app (TheEverythingApp.Web), including _framework/, from the same origin as the API.
+app.MapStaticAssets();
 app.MapControllers();
+
+// An unknown /api/... path returns 404. Without this, the fallback below would return index.html for it.
+app.MapFallback("/api/{**path}", () => Results.NotFound());
+// Any other path that is not a file is a client-side route, so the app handles it.
+app.MapFallbackToFile("index.html");
 
 app.Run();

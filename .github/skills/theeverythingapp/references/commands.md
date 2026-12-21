@@ -22,6 +22,20 @@ This uses the first launch profile (`http`, port 5193 only). To get HTTPS on `ht
 dotnet run --project src/TheEverythingApp.WebAPI --launch-profile https
 ```
 
+This also serves the Blazor frontend at `https://localhost:7126/`. The Web project is built together with the WebAPI, so after a change to it, stop and run the command again, then reload the page. The development service worker does not cache anything, so a reload shows the new build.
+
+### Debug the frontend
+
+The WebAPI is set up for client debugging (`UseWebAssemblyDebugging()` and `inspectUri` in its launch profiles). Both launch profiles have `launchBrowser: true`, so Visual Studio and `dotnet run` open the app in the browser at the profile's first URL. In Visual Studio, start the WebAPI project with the `https` profile and set breakpoints in the `.razor` and `.cs` files of `TheEverythingApp.Web`. In the browser, `Shift+Alt+D` on the app page shows how to attach the browser's debugger.
+
+### Publish
+
+```
+dotnet publish src/TheEverythingApp.WebAPI -c Release -o <folder>
+```
+
+The output contains the Web files in `wwwroot/`, including the caching service worker.
+
 ### Open Scalar UI
 ```
 https://localhost:7126/scalar/v1

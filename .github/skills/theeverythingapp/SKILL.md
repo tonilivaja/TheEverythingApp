@@ -1,6 +1,6 @@
 ---
 name: theeverythingapp
-description: 'Project context for TheEverythingApp — a personal assistant .NET 10 hobby app (Web API now, Blazor frontend planned). Use when: discussing architecture, adding features, writing code, reviewing decisions, or answering questions about this project. Contains: stack decisions, architecture, implemented features, coding conventions, planned features, and useful commands.'
+description: 'Project context for TheEverythingApp — a personal assistant .NET 10 hobby app (Web API and a Blazor WebAssembly frontend). Use when: discussing architecture, adding features, writing code, reviewing decisions, or answering questions about this project. Contains: stack decisions, architecture, implemented features, coding conventions, planned features, and useful commands.'
 ---
 
 # TheEverythingApp — Project Context
@@ -10,10 +10,10 @@ A personal assistant hobby app for tracking habits, training, diet, body status,
 
 ## Stack
 - **Backend**: .NET 10 Web API, EF Core + Npgsql (PostgreSQL), JWT auth via httpOnly cookie, Scalar (OpenAPI UI)
-- **Frontend**: none at the moment. The React + TypeScript client in `client/` was removed on 2026-12-01; the frontend will be Blazor WebAssembly (standalone, installable as a PWA), served by the API from the same origin, with MudBlazor as the UI component library (see [roadmap.md](./references/roadmap.md#frontend-blazor))
+- **Frontend**: Blazor WebAssembly (standalone, installable as a PWA) in `TheEverythingApp.Web`, served by the API from the same origin, with MudBlazor as the UI component library. Only the app shell exists so far; the pages are being built (see [roadmap.md](./references/roadmap.md#frontend-blazor)). It replaces the React + TypeScript client that was removed on 2026-12-01
 - **Database**: PostgreSQL (Docker locally, Azure Database for PostgreSQL Flexible Server in prod)
 - **CI/CD**: GitHub Actions
-- **Hosting**: one Azure Container App for the API and the planned Blazor frontend (scale to zero, default Azure host name), Azure Container Registry (images)
+- **Hosting**: one Azure Container App for the API and the Blazor frontend (scale to zero, default Azure host name), Azure Container Registry (images)
 
 ## Key References
 

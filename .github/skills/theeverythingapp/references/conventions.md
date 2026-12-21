@@ -76,6 +76,13 @@
 
 ## Frontend
 
-There are no frontend conventions yet. The React client was removed, and the conventions for the Blazor WebAssembly frontend will be written when its project is created. The UI component library is MudBlazor (see [roadmap.md](./roadmap.md#frontend-blazor)).
+The frontend is `src/TheEverythingApp.Web` (see [architecture.md](./architecture.md#frontend)). Only the app shell exists, so these rules are the first ones; the folder layout for feature pages is decided when the first feature page is added.
+
+- Request and response types come from `Contracts`. Do not declare a DTO in `Web`; if the client needs a new field, change the record in `Contracts`
+- `Web` references only `Contracts`. Everything in `Web` is downloaded to the browser, so it must not contain secrets or server-side code
+- Call the API through the injected `HttpClient` with relative URLs (`api/habits`), with `GetFromJsonAsync`, `PostAsJsonAsync` and so on. Do not set an absolute API address and do not add an `Authorization` header; the browser sends the `jwt` cookie
+- Use MudBlazor components (`MudButton`, `MudTextField`, `MudText`, ...) instead of plain HTML elements with custom CSS. There is no Bootstrap
+- `.razor`, `.html`, `.css` and `.js` files use tab indentation like the C# files
+- Pages are in `Pages/`, the layout is in `Layout/`
 
 One rule applies to any client of the API: dates sent to the API (entry dates, the `today` parameter of the stats endpoint) are the user's local calendar date as `YYYY-MM-DD`, not the UTC date. In Blazor WebAssembly, `DateOnly.FromDateTime(DateTime.Now)` gives that date; `DateTime.UtcNow` does not.

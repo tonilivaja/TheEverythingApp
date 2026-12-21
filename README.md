@@ -3,7 +3,7 @@
 A personal assistant app for a single user. It currently tracks habits; more features are planned.
 
 - **Backend**: .NET 10 Web API with PostgreSQL, in `src/`
-- **Frontend**: none at the moment. The earlier React client was removed. A Blazor WebAssembly frontend, served by the API, is planned. Until it exists, the app is used through the API browser.
+- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has no pages yet besides a placeholder home page, so the app is still used through the API browser.
 
 This file explains how to run and use the app on a local Windows machine. Project internals are documented in [AGENTS.md](AGENTS.md) and the skill it links to.
 
@@ -51,9 +51,11 @@ dotnet run --project src/TheEverythingApp.WebAPI --launch-profile https
 
 The API listens on `https://localhost:7126`. Use the `https` profile; the session cookie is marked `Secure`, and the addresses below use HTTPS.
 
+The same address serves the frontend: open `https://localhost:7126/`. It shows a placeholder home page for now.
+
 ## Use the app
 
-Open the API browser at `https://localhost:7126/scalar/v1`. Every operation below is a request you send from there.
+The frontend has no login or habits pages yet. Until it does, open the API browser at `https://localhost:7126/scalar/v1`. Every operation below is a request you send from there.
 
 ### Create an account and sign in
 
@@ -101,6 +103,6 @@ These values are for local development only and are stored in `src/TheEverything
 
 | Setting | Value |
 |---|---|
-| API | `https://localhost:7126` |
+| API and frontend | `https://localhost:7126` |
 | API browser | `https://localhost:7126/scalar/v1` |
 | Database | `localhost:5432`, database `theeverythingapp`, user `appuser`, password `devpassword123` |

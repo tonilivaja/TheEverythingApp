@@ -7,5 +7,6 @@
   <Project Path="src/TheEverythingApp.Application/TheEverythingApp.Application.csproj" Id="53ca0b7e-db06-4e89-9895-c208b06a6307" />
   <Project Path="src/TheEverythingApp.Contracts/TheEverythingApp.Contracts.csproj" Id="33fa71a6-9d5d-443d-9b0d-0cf4b8e49e16" />
   <Project Path="src/TheEverythingApp.Infrastructure/TheEverythingApp.Infrastructure.csproj" Id="01d234ee-a568-47eb-b861-218a4a47e89b" />
+  <Project Path="src/TheEverythingApp.Web/TheEverythingApp.Web.csproj" Id="6f1d2c8e-4b7a-4e39-9a51-2d8c0e7b3f64" />
   <Project Path="src/TheEverythingApp.WebAPI/TheEverythingApp.WebAPI.csproj" Id="89fe0836-c5b2-4187-ab28-3f4b7fda2dce" />
 </Solution>

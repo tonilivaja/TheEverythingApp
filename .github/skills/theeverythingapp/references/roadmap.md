@@ -3,12 +3,22 @@
 ## Priority Order (as discussed)
 
 1. **Habits** ✅ — done
-2. **Frontend (Blazor)** — decided, not started. The React client was removed; the design is below
+2. **Frontend (Blazor)** — in progress. The project and the app shell exist; see [Status](#status) below
 3. **Tests** — unit + integration test projects (tests/ folder, empty)
 
 ## Frontend (Blazor)
 
-On 2026-12-01 the owner decided to build the frontend with Blazor and removed the React + TypeScript client in `client/`. The design below was decided the same day. Nothing of it is implemented yet.
+On 2026-12-01 the owner decided to build the frontend with Blazor and removed the React + TypeScript client in `client/`. The design below was decided the same day.
+
+### Status
+
+| Step | State |
+|---|---|
+| `TheEverythingApp.Contracts` with the DTOs | Done 2026-12-07 |
+| `TheEverythingApp.Web` project: PWA files, MudBlazor, an app bar layout and a placeholder home page, served by the WebAPI | Done 2026-12-21 |
+| Auth: login and register pages, session restore through `GET /api/auth/me`, redirect to login, sign out, navigation drawer | Not started |
+| Habits page | Not started |
+| Remove the CORS policy and `Cors:AllowedOrigin` | Not started; needs the owner's approval |
 
 ### Requirements it is based on
 
@@ -24,8 +34,8 @@ On 2026-12-01 the owner decided to build the frontend with Blazor and removed th
 | Hosting model | Blazor WebAssembly standalone, installable as a PWA (service worker caches the app files) |
 | Hosting | One Azure Container App. The Web API serves the Blazor WebAssembly files as static files next to `/api`. Scale to zero. No Static Web Apps, no custom domain |
 | Auth | The existing httpOnly `jwt` cookie flow, unchanged. The UI and the API are on the same origin, so the cookie is first-party and CORS is not needed |
-| DTO types | The `TheEverythingApp.Contracts` project (done 2026-12-07) holds the request and response records and `TrackingType`. The Blazor project will reference it. The entities stay in `Application` and out of the browser |
-| Projects | A Blazor WebAssembly project under `src/`, added to `TheEverythingApp.slnx`; its name is chosen when it is created. `backend.yml` builds the whole solution, so CI builds it without workflow changes |
+| DTO types | The `TheEverythingApp.Contracts` project (done 2026-12-07) holds the request and response records and `TrackingType`. `TheEverythingApp.Web` references it. The entities stay in `Application` and out of the browser |
+| Projects | `src/TheEverythingApp.Web`, a Blazor WebAssembly project in `TheEverythingApp.slnx` (done 2026-12-21). `backend.yml` builds the whole solution, so CI builds it without workflow changes |
 | UI component library | MudBlazor (Material Design). Its built-in charts are used first; a separate chart library is added only for a page that needs more |
 
 ### Why
@@ -37,11 +47,11 @@ On 2026-12-01 the owner decided to build the frontend with Blazor and removed th
 
 ### Consequences to handle during implementation
 
-- The WebAPI project references the Blazor project and serves its files, with a fallback to `index.html` for client-side routes. Unknown `/api/...` routes must still return `404`, not `index.html`
+- Done: the WebAPI project references the Blazor project and serves its files, with a fallback to `index.html` for client-side routes. Unknown `/api/...` routes return `404`, not `index.html` (see [architecture.md](./architecture.md#how-the-webapi-serves-it))
 - The CORS policy and `Cors:AllowedOrigin` are no longer needed (they still point at `http://localhost:5173`). Removing them is an auth/CORS change and needs the owner's approval
-- Local dev runs only the API on the `https` launch profile; it serves the UI and the API on `https://localhost:7126`
+- Done: local dev runs only the API on the `https` launch profile; it serves the UI and the API on `https://localhost:7126`
 - An installed iPhone PWA has its own cookie storage, separate from Safari, so the user logs in once inside the installed app
-- New NuGet packages (Blazor WebAssembly, the WebAssembly server hosting package, MudBlazor) need the owner's approval when they are added
+- Done: the packages `Microsoft.AspNetCore.Components.WebAssembly`, `Microsoft.AspNetCore.Components.WebAssembly.Server` and `MudBlazor` were added with the owner's approval (2026-12-21). Further packages, such as `Microsoft.AspNetCore.Components.Authorization` for the auth step, need approval as well
 
 ### What the frontend has to cover
 

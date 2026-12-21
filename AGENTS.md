@@ -2,7 +2,7 @@
 
 Guidance for AI coding agents working in this repository.
 
-TheEverythingApp is a single-user personal assistant hobby app (habits, bills, goals, body log, and more): a .NET 10 Web API backed by PostgreSQL, targeting Azure. The frontend will be built with Blazor. The earlier React + TypeScript client was removed on 2026-12-01, and there is no frontend at the moment.
+TheEverythingApp is a single-user personal assistant hobby app (habits, bills, goals, body log, and more): a .NET 10 Web API backed by PostgreSQL, targeting Azure. The frontend is Blazor WebAssembly, served by the API; only its app shell exists so far. It replaced a React + TypeScript client that was removed on 2026-12-01.
 
 ## Project context lives in a skill
 
@@ -14,7 +14,7 @@ The detailed project knowledge is not in this file. It is kept in a skill at [`.
 └── references/
     ├── architecture.md       # Solution layout, layers, packages, DB, cookie auth, CORS
     ├── features.md           # What is implemented: entities, endpoints, DTOs
-    ├── conventions.md        # Coding rules for the backend (entities, DTOs, services, controllers, EF Core)
+    ├── conventions.md        # Coding rules for the backend (entities, DTOs, services, controllers, EF Core) and the frontend
     ├── commands.md           # Local dev for the API and the database, EF migrations, build commands, dev credentials
     └── roadmap.md            # Planned features, the Blazor frontend design, and decisions made
 ```
@@ -46,10 +46,10 @@ When the skill and the code disagree, trust the code and fix the skill.
 
 These are covered in full by the skill; they are repeated here because getting them wrong breaks things quickly.
 
-- **Backend only**: the code is in `src/` (four projects: `Contracts`, `Application`, `Infrastructure`, `WebAPI`). `tests/` is empty.
-- **No frontend yet**: the React client in `client/` was removed. The planned frontend is Blazor WebAssembly (PWA), served by the API from the same origin in one Azure Container App, referencing the existing `Contracts` project for the DTOs, with MudBlazor as the UI component library (see [roadmap.md](.github/skills/theeverythingapp/references/roadmap.md#frontend-blazor)). Do not create the projects or add the packages until the owner asks.
+- **Projects**: the code is in `src/`: four backend projects (`Contracts`, `Application`, `Infrastructure`, `WebAPI`) and the frontend `Web`. `tests/` is empty.
+- **Frontend**: `Web` is Blazor WebAssembly (PWA) with MudBlazor. The WebAPI serves it from the same origin, and it references only `Contracts`, for the DTOs. Only the app shell exists; the next steps are in [roadmap.md](.github/skills/theeverythingapp/references/roadmap.md#status).
 - **Auth is cookie-based**: login sets an httpOnly `jwt` cookie and the API reads the token only from that cookie. The token is never in a response body, and an `Authorization: Bearer` header is ignored.
-- **Local dev**: start the API with `--launch-profile https` (`https://localhost:7126`). Until the frontend exists, the Scalar UI at `https://localhost:7126/scalar/v1` is the only way to use the API.
+- **Local dev**: start the API with `--launch-profile https` (`https://localhost:7126`). The frontend is at `https://localhost:7126/`. Until it has login and feature pages, the Scalar UI at `https://localhost:7126/scalar/v1` is the way to use the API.
 - **Prerequisites and first-time setup** (.NET 10 SDK, Docker Desktop, the `dotnet-ef` tool, the trusted HTTPS dev certificate) are in [`README.md`](README.md).
 
 ## Rules
@@ -95,7 +95,7 @@ Stop and ask before doing any of these:
 - Changing the local database: applying migrations (`dotnet ef database update`), deleting the data volume (`docker compose ... down -v`), or changing tables or data by hand
 - Changing the auth or cookie setup (`Program.cs` authentication/CORS, `AuthController`, `JwtService`)
 - Changing shared configuration: `Directory.Build.props`, `.editorconfig`, `docker/docker-compose.yml`, or any `appsettings*.json` file
-- Adding a project to the solution, including the Blazor frontend
+- Adding a project to the solution
 - Changing anything in `.github/workflows/`
 
 ### Never
@@ -114,11 +114,11 @@ All text files use CRLF. This project is developed on Windows only. [`.editorcon
 
 ### Keep the API documentation in sync
 
-There is no client to keep in sync at the moment. When an endpoint or DTO changes, update `features.md`. The DTOs are in the `Contracts` project; when the Blazor frontend exists, it will reference the same project, so its request and response types cannot differ from the API's.
+When an endpoint or DTO changes, update `features.md`. The DTOs are in the `Contracts` project, and the Blazor frontend references the same project, so its request and response types cannot differ from the API's. A changed DTO can still break a page that uses it, and `dotnet build` shows that, because the `Web` project is in the solution.
 
 ## Adding a feature
 
-Every feature is a vertical slice through all four backend projects. Follow this order; details for each step are in [conventions.md](.github/skills/theeverythingapp/references/conventions.md). Habits is the reference implementation.
+Every feature is a vertical slice through all four backend projects and the frontend. Follow this order; details for each step are in [conventions.md](.github/skills/theeverythingapp/references/conventions.md). Habits is the reference implementation.
 
 **Backend**
 
@@ -133,12 +133,12 @@ Every feature is a vertical slice through all four backend projects. Follow this
 
 **Frontend**
 
-There is no frontend yet, so there are no frontend steps. They will be added here when the Blazor project exists.
+9. `Web/Pages/`: the pages for the feature, calling the endpoints with the `Contracts` records (see the frontend rules in [conventions.md](.github/skills/theeverythingapp/references/conventions.md#frontend))
 
 **Docs**
 
-9. Update the skill: add the feature to `features.md`, remove it from `roadmap.md`, and record any new rule or decision
-10. Update `README.md` if the feature changes how the app is run or used
+10. Update the skill: add the feature to `features.md`, remove it from `roadmap.md`, and record any new rule or decision
+11. Update `README.md` if the feature changes how the app is run or used
 
 ## Definition of done
 
@@ -154,6 +154,6 @@ Running the app to check a change by hand is allowed but not required. You may s
 
 ## CI
 
-[`.github/workflows/backend.yml`](.github/workflows/backend.yml) restores and builds the solution in Release on pushes and pull requests to `main` that touch `src/**`, the workflow file, `nuget.config`, `Directory.Packages.props`, or `Directory.Build.props`. It does not run tests or deploy yet. A Blazor project added to the solution under `src/` will be built by the same workflow.
+[`.github/workflows/backend.yml`](.github/workflows/backend.yml) restores and builds the solution in Release on pushes and pull requests to `main` that touch `src/**`, the workflow file, `nuget.config`, `Directory.Packages.props`, or `Directory.Build.props`. It does not run tests or deploy yet. The Blazor project `src/TheEverythingApp.Web` is in the solution, so the same workflow builds it.
 
 GitHub runners cannot reach the company Artifactory in `nuget.config`, so the restore step runs `dotnet restore --source https://api.nuget.org/v3/index.json`, which replaces the sources from `nuget.config` for that command. Locally, restore still uses Artifactory, because the company network blocks `api.nuget.org`.

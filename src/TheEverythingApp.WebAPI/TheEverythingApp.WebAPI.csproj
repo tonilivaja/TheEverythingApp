@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Scalar.AspNetCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
@@ -13,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\TheEverythingApp.Application\TheEverythingApp.Application.csproj" />
     <ProjectReference Include="..\TheEverythingApp.Infrastructure\TheEverythingApp.Infrastructure.csproj" />
+    <ProjectReference Include="..\TheEverythingApp.Web\TheEverythingApp.Web.csproj" />
   </ItemGroup>
 
 </Project>

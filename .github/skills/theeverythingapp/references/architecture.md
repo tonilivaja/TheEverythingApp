@@ -20,25 +20,28 @@ TheEverythingApp/
 │   ├── TheEverythingApp.Contracts/      # Request/response DTOs and the enums they use
 │   ├── TheEverythingApp.Application/    # Business logic, entities, interfaces
 │   ├── TheEverythingApp.Infrastructure/ # EF Core, services, JWT, BCrypt
-│   └── TheEverythingApp.WebAPI/         # Controllers, Program.cs, HTTP layer
+│   ├── TheEverythingApp.Web/            # Blazor WebAssembly frontend (PWA), runs in the browser
+│   └── TheEverythingApp.WebAPI/         # Controllers, Program.cs, HTTP layer; also serves the Web files
 └── tests/                       # Empty — to be added
 ```
-
-There is no frontend project yet. Planned: a Blazor WebAssembly project under `src/` that references `Contracts`, with the WebAPI serving the Blazor files (see [roadmap.md](./roadmap.md#frontend-blazor)).
 
 ## Project References
 
 ```
 WebAPI → Application
 WebAPI → Infrastructure
+WebAPI → Web
 Infrastructure → Application
 Application → Contracts
+Web → Contracts
 Contracts → (nothing)
 ```
 
 `Infrastructure` and `WebAPI` use `Contracts` through their reference to `Application` (project references are transitive in SDK-style projects).
 
-`Contracts` and `Application` have zero external NuGet dependencies. They only reference the .NET base class library. `Contracts` must stay that way, because the planned Blazor WebAssembly project will reference it and everything in it runs in the browser.
+`WebAPI → Web` is not a code dependency: the WebAPI uses no type from `Web`. The reference makes the build include the Web files as static web assets of the WebAPI, and `dotnet publish` of the WebAPI copies them to its `wwwroot/`. `Web` must not reference `Application` or `Infrastructure`, because everything in `Web` is downloaded to the browser.
+
+`Contracts` and `Application` have zero external NuGet dependencies. They only reference the .NET base class library. `Contracts` must stay that way, because `Web` references it and everything in it runs in the browser.
 
 ## Layer Responsibilities
 
@@ -47,7 +50,8 @@ Contracts → (nothing)
 | `Contracts` | Request and response records sent over HTTP, with their validation annotations, and the enums they use (`TrackingType`) |
 | `Application` | Entities, internal records such as `LoginResult`, service interfaces, config models |
 | `Infrastructure` | Service implementations, EF Core DbContext, migrations, EF configs, JWT, BCrypt |
-| `WebAPI` | Controllers, Program.cs, middleware config, HTTP concern only |
+| `WebAPI` | Controllers, Program.cs, middleware config, HTTP concern only. Serves the `Web` files |
+| `Web` | Blazor WebAssembly UI: pages, layout, calls to the API with the `Contracts` records |
 
 ## Folder Convention — Vertical Slices + Common
 
@@ -79,6 +83,11 @@ Packages are restored from the company Artifactory proxy of nuget.org, configure
 - `Microsoft.AspNetCore.OpenApi` 10.0.12
 - `Scalar.AspNetCore` 2.17.14
 - `Microsoft.EntityFrameworkCore.Design` 10.0.12
+- `Microsoft.AspNetCore.Components.WebAssembly.Server` 10.0.12 (only for `UseWebAssemblyDebugging`)
+
+### Web
+- `Microsoft.AspNetCore.Components.WebAssembly` 10.0.12
+- `MudBlazor` 9.16.0
 
 ## Database
 
@@ -107,11 +116,56 @@ Packages are restored from the company Artifactory proxy of nuget.org, configure
 
 - Policy `Frontend` in `Program.cs`: single origin from `Cors:AllowedOrigin` (falls back to `http://localhost:5173`), any header, any method, `AllowCredentials()` so the cookie is sent
 - `UseCors("Frontend")` runs before `UseAuthentication`
-- The origin `http://localhost:5173` (in the fallback and in `appsettings.Development.json`) is the Vite dev server of the removed React client. Nothing uses it now. The planned Blazor frontend is served by the API from the same origin, so the CORS policy will not be needed; removing it needs the owner's approval
+- The origin `http://localhost:5173` (in the fallback and in `appsettings.Development.json`) is the Vite dev server of the removed React client. Nothing uses it now. The Blazor frontend is served by the API from the same origin, so the CORS policy will not be needed; removing it needs the owner's approval
 
 ## Frontend
 
-None at the moment. The React client was removed and will be replaced by Blazor WebAssembly served by the API from one Azure Container App; see [roadmap.md](./roadmap.md#frontend-blazor) for the design. Until then the API is used through the Scalar UI.
+`TheEverythingApp.Web` is a Blazor WebAssembly standalone project (SDK `Microsoft.NET.Sdk.BlazorWebAssembly`), created from the `blazorwasm --pwa --empty` template. The design and the reasons for it are in [roadmap.md](./roadmap.md#frontend-blazor).
+
+### How the WebAPI serves it
+
+In `Program.cs`, after `UseAuthorization`:
+
+1. `MapStaticAssets()` serves the Web files, including `_framework/` (the .NET runtime, the app's `.wasm` assemblies and `blazor.webassembly.js`). File names under `_framework/` contain a content hash, and `MapStaticAssets` serves the precompressed `.br`/`.gz` files when the browser accepts them
+2. `MapControllers()` maps `/api/...`
+3. `MapFallback("/api/{**path}", ...)` returns `404` for an unknown `/api/...` path
+4. `MapFallbackToFile("index.html")` returns `index.html` for every other path without a file extension, so a client-side route such as `/habits` loads the app when it is opened directly
+
+`UseBlazorFrameworkFiles()` is not used. It runs `/_framework` requests through a separate branch with `UseStaticFiles`, and when `MapStaticAssets` is also used, those requests fail with `500` ("The request reached the end of the pipeline without executing the endpoint"). `MapStaticAssets` already serves `_framework/`.
+
+In Development, `UseWebAssemblyDebugging()` (from `Microsoft.AspNetCore.Components.WebAssembly.Server`) and the `inspectUri` in the WebAPI's `launchSettings.json` let Visual Studio and VS Code debug the client code.
+
+### Structure
+
+```
+TheEverythingApp.Web/
+├── Program.cs           # Root components, HttpClient, AddMudServices()
+├── App.razor            # Router; unknown routes show Pages/NotFound.razor
+├── _Imports.razor
+├── Layout/
+│   └── MainLayout.razor # MudBlazor providers, app bar, main content
+├── Pages/
+│   ├── Home.razor       # "/" (placeholder)
+│   └── NotFound.razor
+└── wwwroot/
+    ├── index.html                   # Loads MudBlazor CSS/JS and registers the service worker
+    ├── css/app.css                  # Loading indicator and error banner styles from the template
+    ├── manifest.webmanifest         # PWA name, icons, colors
+    ├── icon-192.png, icon-512.png   # Template icons
+    ├── service-worker.js            # Development: does nothing, so changes show on reload
+    └── service-worker.published.js  # Published as service-worker.js: caches the app files
+```
+
+### HttpClient and the cookie
+
+`HttpClient` is registered with the app's own origin as `BaseAddress`, so API calls use relative URLs (`api/habits`). Because the UI and the API are on the same origin, the browser sends the `jwt` cookie with these requests without extra configuration.
+
+### PWA and the service worker
+
+- `service-worker.published.js` caches every file listed in `service-worker-assets.js`, which the build generates with a content hash per file. Navigation requests are answered with the cached `index.html`
+- API calls are not cached; they always go to the network
+- After a new version is deployed, the browser installs the new service worker in the background. The new version shows the next time the app is opened, after all open windows of the app are closed
+- Fonts: MudBlazor's default typography uses Roboto, which is not loaded (the MudBlazor docs load it from Google Fonts). The browser uses the next font in the list (Helvetica, Arial, sans-serif), so no file comes from another host
 
 ## OpenAPI
 
