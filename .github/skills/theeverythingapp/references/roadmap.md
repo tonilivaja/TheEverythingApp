@@ -3,7 +3,7 @@
 ## Priority Order (as discussed)
 
 1. **Habits** ✅ — done
-2. **Frontend (Blazor)** — in progress. The project, the app shell and the auth pages exist; see [Status](#status) below
+2. **Frontend (Blazor)** ✅ — done 2026-12-22 for the implemented features; see [Status](#status) below. Deployment to Azure is next
 3. **Tests** — unit + integration test projects (tests/ folder, empty)
 
 ## Frontend (Blazor)
@@ -17,8 +17,8 @@ On 2026-12-01 the owner decided to build the frontend with Blazor and removed th
 | `TheEverythingApp.Contracts` with the DTOs | Done 2026-12-07 |
 | `TheEverythingApp.Web` project: PWA files, MudBlazor, an app bar layout and a placeholder home page, served by the WebAPI | Done 2026-12-21 |
 | Auth: login and register pages, session restore through `GET /api/auth/me`, redirect to login, sign out, navigation drawer | Done 2026-12-22 |
-| Habits page | Not started |
-| Remove the CORS policy and `Cors:AllowedOrigin` | Not started; needs the owner's approval |
+| Habits pages: list with today toggle, details with history, create, edit, delete, log entry dialog | Done 2026-12-22 |
+| Remove the CORS policy and `Cors:AllowedOrigin` | Done 2026-12-22 |
 
 ### Requirements it is based on
 
@@ -48,19 +48,17 @@ On 2026-12-01 the owner decided to build the frontend with Blazor and removed th
 ### Consequences to handle during implementation
 
 - Done: the WebAPI project references the Blazor project and serves its files, with a fallback to `index.html` for client-side routes. Unknown `/api/...` routes return `404`, not `index.html` (see [architecture.md](./architecture.md#how-the-webapi-serves-it))
-- The CORS policy and `Cors:AllowedOrigin` are no longer needed (they still point at `http://localhost:5173`). Removing them is an auth/CORS change and needs the owner's approval
+- Done: the CORS policy and `Cors:AllowedOrigin` were removed with the owner's approval (2026-12-22)
 - Done: local dev runs only the API on the `https` launch profile; it serves the UI and the API on `https://localhost:7126`
 - An installed iPhone PWA has its own cookie storage, separate from Safari, so the user logs in once inside the installed app
 - Done: the packages `Microsoft.AspNetCore.Components.WebAssembly`, `Microsoft.AspNetCore.Components.WebAssembly.Server` and `MudBlazor` were added with the owner's approval (2026-12-21). `Microsoft.AspNetCore.Components.Authorization` followed for the auth step (2026-12-22). Further packages need approval as well
 
-### What the frontend has to cover
+### Open frontend items
 
-The removed React client had these, and the Blazor frontend should have them as well:
+Everything the removed React client had is built, plus what the API supported but React did not (see [features.md](./features.md#frontend)). Still open:
 
-- The page title in the top bar. The top bar shows the app name; the rest of the app shell, login, register, sign out and session restore are done (see [features.md](./features.md#frontend))
-- Habits page: list of active habits with a done-today toggle, a create dialog (target value and unit appear for Quantified habits), and a stats panel with totals, streaks and completion rates. All dates are the user's local date
-
-Not built in the React client either, but supported by the API: editing and deleting a habit, showing inactive habits, entry history, and entering `ActualValue` and notes when logging an entry.
+- The page title in the top bar. The top bar shows the app name
+- Editing an entry. The API has no endpoint for it; today an entry is deleted and logged again
 
 ## Planned Feature Domains
 

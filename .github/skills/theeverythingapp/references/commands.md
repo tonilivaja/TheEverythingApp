@@ -106,4 +106,3 @@ dotnet test
 | JWT issuer/audience | `TheEverythingApp` |
 | JWT expiry | 1440 minutes (24h) |
 | API URLs | `https://localhost:7126`, `http://localhost:5193` |
-| CORS allowed origin | `http://localhost:5173` (`Cors:AllowedOrigin`), left over from the removed React client |

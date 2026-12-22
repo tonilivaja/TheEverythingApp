@@ -1,0 +1,135 @@
+@using System.ComponentModel.DataAnnotations
+@inject HabitsClient Habits
+
+@* Creates a habit when Habit is null, otherwise edits it. Closes with the saved HabitResponse. *@
+<MudDialog>
+	<DialogContent>
+		<EditForm id="habit-form" Model="_model" OnValidSubmit="SaveAsync">
+			<DataAnnotationsValidator />
+
+			<MudTextField @bind-Value="_model.Name" For="@(() => _model.Name)" Label="Name"
+				HelperText="2 to 25 characters" AutoFocus="true" Class="mb-3" />
+			<MudTextField @bind-Value="_model.Description" For="@(() => _model.Description)" Label="Description"
+				HelperText="Optional, up to 50 characters" Class="mb-3" />
+
+			@if (Habit is null)
+			{
+				<MudSelect T="TrackingType" @bind-Value="_model.TrackingType" Label="Tracking type"
+					HelperText="Cannot be changed later" Class="mb-3">
+					<MudSelectItem Value="TrackingType.Binary">Binary: done or not done</MudSelectItem>
+					<MudSelectItem Value="TrackingType.Quantified">Quantified: with an amount, for example 5 km</MudSelectItem>
+				</MudSelect>
+			}
+			else
+			{
+				<MudTextField T="string" Value="@_model.TrackingType.ToString()" Label="Tracking type" ReadOnly="true"
+					HelperText="Cannot be changed" Class="mb-3" />
+			}
+
+			@if (_model.TrackingType == TrackingType.Quantified)
+			{
+				<div class="d-flex gap-3 mb-3">
+					<MudNumericField @bind-Value="_model.TargetValue" For="@(() => _model.TargetValue)" Label="Target"
+						Min="0m" Format="0.##" HideSpinButtons="true" />
+					<MudTextField @bind-Value="_model.TargetUnit" For="@(() => _model.TargetUnit)" Label="Unit"
+						HelperText="Up to 10 characters" />
+				</div>
+			}
+
+			@if (Habit is not null)
+			{
+				<MudSwitch T="bool" @bind-Value="_model.IsActive" Label="Active" Color="Color.Primary" />
+				<MudText Typo="Typo.caption" Class="d-block mb-3">Inactive habits are hidden from the list unless "Show inactive" is on.</MudText>
+			}
+
+			@if (_error is not null)
+			{
+				<MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+			}
+		</EditForm>
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="Cancel">Cancel</MudButton>
+		<MudButton ButtonType="ButtonType.Submit" form="habit-form" Variant="Variant.Filled" Color="Color.Primary"
+			Disabled="_busy">Save</MudButton>
+	</DialogActions>
+</MudDialog>
+
+@code {
+	[CascadingParameter]
+	private IMudDialogInstance MudDialog { get; set; } = null!;
+
+	[Parameter]
+	public HabitResponse? Habit { get; set; }
+
+	private HabitForm _model = new();
+	private string? _error;
+	private bool _busy;
+
+	protected override void OnInitialized()
+	{
+		if (Habit is not null)
+		{
+			_model = new HabitForm
+			{
+				Name = Habit.Name,
+				Description = Habit.Description,
+				TrackingType = Habit.TrackingType,
+				TargetValue = Habit.TargetValue,
+				TargetUnit = Habit.TargetUnit,
+				IsActive = Habit.IsActive
+			};
+		}
+	}
+
+	private void Cancel() => MudDialog.Cancel();
+
+	private async Task SaveAsync()
+	{
+		_busy = true;
+		_error = null;
+
+		var quantified = _model.TrackingType == TrackingType.Quantified;
+		var description = string.IsNullOrWhiteSpace(_model.Description) ? null : _model.Description.Trim();
+		var targetValue = quantified ? _model.TargetValue : null;
+		var targetUnit = quantified && !string.IsNullOrWhiteSpace(_model.TargetUnit) ? _model.TargetUnit.Trim() : null;
+
+		try
+		{
+			var saved = Habit is null
+				? await Habits.CreateAsync(new CreateHabitRequest(_model.Name.Trim(), description, _model.TrackingType, targetValue, targetUnit))
+				: await Habits.UpdateAsync(Habit.Id, new UpdateHabitRequest(_model.Name.Trim(), description, targetValue, targetUnit, _model.IsActive));
+
+			MudDialog.Close(DialogResult.Ok(saved));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	// The rules repeat the ones on CreateHabitRequest and UpdateHabitRequest in Contracts.
+	private class HabitForm
+	{
+		[Required]
+		[MinLength(2, ErrorMessage = "Name must be at least 2 characters.")]
+		[MaxLength(25, ErrorMessage = "Name cannot exceed 25 characters.")]
+		public string Name { get; set; } = string.Empty;
+
+		[MaxLength(50, ErrorMessage = "Description cannot exceed 50 characters.")]
+		public string? Description { get; set; }
+
+		public TrackingType TrackingType { get; set; } = TrackingType.Binary;
+
+		public decimal? TargetValue { get; set; }
+
+		[MaxLength(10, ErrorMessage = "Unit cannot exceed 10 characters.")]
+		public string? TargetUnit { get; set; }
+
+		public bool IsActive { get; set; } = true;
+	}
+}

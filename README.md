@@ -3,7 +3,7 @@
 A personal assistant app for a single user. It currently tracks habits; more features are planned.
 
 - **Backend**: .NET 10 Web API with PostgreSQL, in `src/`
-- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in and registration, but no habits pages yet, so habits are still managed through the API browser.
+- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration and the Habits pages.
 
 This file explains how to run and use the app on a local Windows machine. Project internals are documented in [AGENTS.md](AGENTS.md) and the skill it links to.
 
@@ -64,19 +64,24 @@ The same address serves the frontend: open `https://localhost:7126/`. When Visua
 
 You stay signed in for 24 hours. After that, the app shows the sign-in page again. In the app installed on the iPhone home screen, you sign in once separately, because it does not share cookies with Safari.
 
-### Use the API browser
-
-The frontend has no habits pages yet. For habits, open the API browser at `https://localhost:7126/scalar/v1` in the same browser where you signed in to the app, so the session cookie is sent. If you are not signed in there, call `POST /api/auth/login` first. Every operation below is a request you send from the API browser.
-
 ### Habits
 
-- **Create a habit**: `POST /api/habits` with a name (up to 25 characters), an optional description, and a tracking type:
-  - `Binary`: you either did it or you did not.
-  - `Quantified`: it has a target value and a unit, for example 5 km.
-- **List, change or delete habits**: `GET /api/habits` (add `?includeInactive=true` to include inactive ones), `PUT /api/habits/{id}`, `DELETE /api/habits/{id}`. The tracking type cannot be changed after creation, and deleting a habit deletes its entries.
-- **Mark a habit as done**: `POST /api/habits/{id}/entries` with the date, optionally notes (up to 500 characters), and for Quantified habits optionally the actual value. Each habit can have one entry per day. To undo, call `DELETE /api/habits/{id}/entries/{entryId}`.
-- **See past entries**: `GET /api/habits/{id}/entries`, optionally with `?from=` and `?to=` dates.
-- **See statistics**: `GET /api/habits/{id}/stats?today=YYYY-MM-DD`, with your local date. It returns the total number of completions, the current and longest streak, and the completion rate for the last 7 and 30 days.
+Open **Habits** in the navigation drawer. All dates are the local date of the device you use.
+
+- **Create a habit**: **New habit**. Enter a name (2 to 25 characters), an optional description (up to 50 characters), and a tracking type:
+  - **Binary**: you either did it or you did not.
+  - **Quantified**: it has an optional target value and unit (up to 10 characters), for example 5 km.
+  The tracking type cannot be changed later.
+- **Mark a habit as done today**: check the box next to it. For a Quantified habit, a dialog asks for the amount (filled in with the target) and optional notes. Uncheck the box to remove today's entry.
+- **Log an entry for another day, or with notes**: the menu (⋮) next to the habit → **Log entry**. You can choose any date up to today. Each habit can have one entry per day.
+- **See statistics**: each habit shows its current and longest streak, the number of completions, and the completion rate for the last 7 and 30 days.
+- **See past entries**: click the habit's name. The details page shows the statistics and all entries, newest first, and can be limited with From and To dates. An entry cannot be changed; delete it and log it again.
+- **Change a habit**: the menu → **Edit**, or the pencil on the details page. Turning off **Active** hides the habit from the list and keeps its history; **Show inactive** shows it again.
+- **Delete a habit**: the menu → **Delete**. This deletes all its entries as well.
+
+### API browser
+
+The API can also be used directly at `https://localhost:7126/scalar/v1`, for example for scripts. Open it in the same browser where you signed in to the app, so the session cookie is sent, or call `POST /api/auth/login` there first.
 
 ## Stop the app
 

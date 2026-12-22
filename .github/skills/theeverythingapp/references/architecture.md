@@ -115,9 +115,7 @@ Packages are restored from the company Artifactory proxy of nuget.org, configure
 
 ## CORS
 
-- Policy `Frontend` in `Program.cs`: single origin from `Cors:AllowedOrigin` (falls back to `http://localhost:5173`), any header, any method, `AllowCredentials()` so the cookie is sent
-- `UseCors("Frontend")` runs before `UseAuthentication`
-- The origin `http://localhost:5173` (in the fallback and in `appsettings.Development.json`) is the Vite dev server of the removed React client. Nothing uses it now. The Blazor frontend is served by the API from the same origin, so the CORS policy will not be needed; removing it needs the owner's approval
+None. The Blazor frontend is served by the API from the same origin, so the browser does not need CORS. The `Frontend` policy and the `Cors:AllowedOrigin` setting, which allowed the Vite dev server of the removed React client (`http://localhost:5173`), were removed on 2026-12-22. A page on another origin cannot call the API with the cookie: the browser blocks reading the responses, and the `SameSite=Strict` cookie is not sent cross-site.
 
 ## Frontend
 
@@ -143,6 +141,10 @@ TheEverythingApp.Web/
 ├── Program.cs           # Root components, HttpClient, auth services, AddMudServices()
 ├── App.razor            # Router with AuthorizeRouteView; unknown routes show Pages/NotFound.razor
 ├── _Imports.razor       # Also sets [Authorize] on every page
+├── Common/
+│   ├── ApiException.cs  # Failed API call with a message for the user; reads 400/409 bodies
+│   ├── LocalDate.cs     # Today's local date and the yyyy-MM-dd query format
+│   └── DialogDefaults.cs
 ├── Features/
 │   └── Auth/
 │       ├── CookieAuthenticationStateProvider.cs # Signed-in user from /api/auth/me; login, register, logout
@@ -151,10 +153,19 @@ TheEverythingApp.Web/
 │       ├── AuthRedirect.cs                      # Accepts only in-app return URLs
 │       ├── Login.razor                          # /login
 │       └── Register.razor                       # /register
+│   └── Habits/
+│       ├── HabitsClient.cs        # All /api/habits calls; throws ApiException
+│       ├── HabitsPage.razor       # /habits
+│       ├── HabitDetailsPage.razor # /habits/{id}
+│       ├── HabitDialog.razor      # Create and edit
+│       ├── EntryDialog.razor      # Log an entry
+│       ├── StatTile.razor         # One stat on the details page
+│       ├── HabitActions.cs        # Delete confirmation shared by both pages
+│       └── HabitText.cs           # Display formats: target, amount, date, percent
 ├── Layout/
 │   └── MainLayout.razor # MudBlazor providers, app bar, navigation drawer, main content
 ├── Pages/
-│   ├── Home.razor       # "/" (placeholder)
+│   ├── Home.razor       # "/", links to Habits
 │   └── NotFound.razor
 └── wwwroot/
     ├── index.html                   # Loads MudBlazor CSS/JS and registers the service worker
@@ -179,6 +190,8 @@ The app cannot read the httpOnly `jwt` cookie, so it asks the API who is signed 
 ### HttpClient and the cookie
 
 `HttpClient` is registered with the app's own origin as `BaseAddress`, so API calls use relative URLs (`api/habits`). Because the UI and the API are on the same origin, the browser sends the `jwt` cookie with these requests without extra configuration.
+
+Each feature has a client class (`HabitsClient`) registered as `Scoped`, which wraps the calls to its endpoints. It converts a failed call into an `ApiException` with a message for the user: `400` shows the validation messages, `409` the `message` from the body, `404` and `401` a fixed text, and a network failure "The server cannot be reached".
 
 ### PWA and the service worker
 

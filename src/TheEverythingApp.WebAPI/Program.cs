@@ -44,19 +44,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 		};
 	});
 
-// CORS — allow frontend dev server with credentials
-builder.Services.AddCors(options =>
-{
-	options.AddPolicy("Frontend", policy =>
-	{
-		policy
-			.WithOrigins(builder.Configuration["Cors:AllowedOrigin"] ?? "http://localhost:5173")
-			.AllowAnyHeader()
-			.AllowAnyMethod()
-			.AllowCredentials(); // required for cookies
-	});
-});
-
 // Infrastructure services (IAuthService, IJwtService, ...)
 builder.Services.AddInfrastructure();
 
@@ -74,7 +61,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 

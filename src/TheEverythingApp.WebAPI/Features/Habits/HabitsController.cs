@@ -62,7 +62,7 @@ public class HabitsController : ControllerBase
 		try
 		{
 			var entry = await _habitService.LogEntryAsync(id, request);
-			return CreatedAtAction(nameof(GetEntries), new { id }, entry);
+			return entry is null ? NotFound() : CreatedAtAction(nameof(GetEntries), new { id }, entry);
 		}
 		catch (InvalidOperationException ex)
 		{
@@ -88,6 +88,16 @@ public class HabitsController : ControllerBase
 	}
 
 	// ── STATISTICS ────────────────────────────────────────────────────────────
+
+	// Stats for all habits in one call, for the habits list page.
+	[HttpGet("stats")]
+	public async Task<IActionResult> GetAllStats(
+		[FromQuery] bool includeInactive = false,
+		[FromQuery] DateOnly? today = null)
+	{
+		var stats = await _habitService.GetAllStatsAsync(includeInactive, today);
+		return Ok(stats);
+	}
 
 	[HttpGet("{id:int}/stats")]
 	public async Task<IActionResult> GetStats(int id, [FromQuery] DateOnly? today = null)

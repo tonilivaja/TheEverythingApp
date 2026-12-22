@@ -16,7 +16,7 @@ public record CreateHabitRequest(
 
 	decimal? TargetValue,
 
-	[MaxLength(50, ErrorMessage = "Unit cannot exceed 50 characters.")]
+	[MaxLength(10, ErrorMessage = "Unit cannot exceed 10 characters.")]
 	string? TargetUnit);
 
 public record UpdateHabitRequest(
@@ -69,4 +69,6 @@ public record HabitStatsResponse(
 	int LongestStreak,
 	double CompletionRateLast7Days,
 	double CompletionRateLast30Days,
-	bool CompletedToday);
+	bool CompletedToday,
+	// The entry for "today", or null; the client needs its id to undo it.
+	HabitEntryResponse? TodayEntry);

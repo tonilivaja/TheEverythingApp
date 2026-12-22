@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using TheEverythingApp.Application.Features.Habits;
 using TheEverythingApp.Contracts.Features.Habits;
@@ -63,10 +64,12 @@ public class HabitService : IHabitService
 		if (habit is null)
 			return null;
 
+		var quantified = habit.TrackingType == TrackingType.Quantified;
+
 		habit.Name = request.Name;
 		habit.Description = request.Description;
-		habit.TargetValue = request.TargetValue;
-		habit.TargetUnit = request.TargetUnit;
+		habit.TargetValue = quantified ? request.TargetValue : null;
+		habit.TargetUnit = quantified ? request.TargetUnit : null;
 		habit.IsActive = request.IsActive;
 
 		await _context.SaveChangesAsync();
@@ -89,17 +92,18 @@ public class HabitService : IHabitService
 
 	// ── ENTRIES ───────────────────────────────────────────────────────────────
 
-	public async Task<HabitEntryResponse> LogEntryAsync(int habitId, LogEntryRequest request)
+	public async Task<HabitEntryResponse?> LogEntryAsync(int habitId, LogEntryRequest request)
 	{
 		var exists = await _context.Habits.AnyAsync(h => h.Id == habitId);
 		if (!exists)
-			throw new InvalidOperationException($"Habit with id {habitId} not found.");
+			return null;
 
 		var alreadyLogged = await _context.HabitEntries
 			.AnyAsync(e => e.HabitId == habitId && e.CompletedAt == request.CompletedAt);
 
 		if (alreadyLogged)
-			throw new InvalidOperationException($"An entry for {request.CompletedAt} already exists.");
+			throw new InvalidOperationException(
+				$"An entry for {request.CompletedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} already exists.");
 
 		var entry = new HabitEntry
 		{
@@ -160,27 +164,73 @@ public class HabitService : IHabitService
 		if (habit is null)
 			return null;
 
+		var referenceDate = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+
 		var allDates = await _context.HabitEntries
 			.AsNoTracking()
 			.Where(e => e.HabitId == habitId)
 			.Select(e => e.CompletedAt)
 			.ToListAsync();
 
-		var dateSet = new HashSet<DateOnly>(allDates);
+		var todayEntry = await _context.HabitEntries
+			.AsNoTracking()
+			.SingleOrDefaultAsync(e => e.HabitId == habitId && e.CompletedAt == referenceDate);
+
+		return BuildStats(habit, allDates, todayEntry, referenceDate);
+	}
+
+	public async Task<IEnumerable<HabitStatsResponse>> GetAllStatsAsync(bool includeInactive = false, DateOnly? today = null)
+	{
 		var referenceDate = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
+		var query = _context.Habits.AsNoTracking();
+
+		if (!includeInactive)
+			query = query.Where(h => h.IsActive);
+
+		var habits = await query
+			.OrderBy(h => h.Name)
+			.ToListAsync();
+
+		var habitIds = habits.Select(h => h.Id).ToList();
+
+		var datesByHabit = (await _context.HabitEntries
+			.AsNoTracking()
+			.Where(e => habitIds.Contains(e.HabitId))
+			.Select(e => new { e.HabitId, e.CompletedAt })
+			.ToListAsync())
+			.ToLookup(e => e.HabitId, e => e.CompletedAt);
+
+		var todayEntries = await _context.HabitEntries
+			.AsNoTracking()
+			.Where(e => habitIds.Contains(e.HabitId) && e.CompletedAt == referenceDate)
+			.ToDictionaryAsync(e => e.HabitId);
+
+		return habits.Select(h => BuildStats(
+			h,
+			datesByHabit[h.Id].ToList(),
+			todayEntries.GetValueOrDefault(h.Id),
+			referenceDate));
+	}
+
+	// ── HELPERS ───────────────────────────────────────────────────────────────
+
+	private static HabitStatsResponse BuildStats(
+		Habit habit, IList<DateOnly> allDates, HabitEntry? todayEntry, DateOnly referenceDate)
+	{
+		var dateSet = new HashSet<DateOnly>(allDates);
+
 		return new HabitStatsResponse(
-			HabitId: habitId,
+			HabitId: habit.Id,
 			HabitName: habit.Name,
 			TotalCompletions: allDates.Count,
 			CurrentStreak: CalculateCurrentStreak(dateSet, referenceDate),
 			LongestStreak: CalculateLongestStreak(allDates),
 			CompletionRateLast7Days: CalculateCompletionRate(dateSet, referenceDate, 7),
 			CompletionRateLast30Days: CalculateCompletionRate(dateSet, referenceDate, 30),
-			CompletedToday: dateSet.Contains(referenceDate));
+			CompletedToday: todayEntry is not null,
+			TodayEntry: todayEntry is null ? null : ToEntryResponse(todayEntry));
 	}
-
-	// ── HELPERS ───────────────────────────────────────────────────────────────
 
 	private static int CalculateCurrentStreak(HashSet<DateOnly> dates, DateOnly today)
 	{

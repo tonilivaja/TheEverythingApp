@@ -1,0 +1,93 @@
+@using System.ComponentModel.DataAnnotations
+@inject HabitsClient Habits
+
+@* Logs an entry for Habit. With FixedDate the date cannot be changed. Closes with the HabitEntryResponse. *@
+<MudDialog>
+	<DialogContent>
+		<EditForm id="entry-form" Model="_model" OnValidSubmit="SaveAsync">
+			<DataAnnotationsValidator />
+
+			<MudDatePicker @bind-Date="_model.Date" For="@(() => _model.Date)" Label="Date"
+				MaxDate="DateTime.Today" ReadOnly="FixedDate.HasValue" Editable="false" Class="mb-3" />
+
+			@if (Habit.TrackingType == TrackingType.Quantified)
+			{
+				<MudNumericField @bind-Value="_model.ActualValue" For="@(() => _model.ActualValue)"
+					Label="@(string.IsNullOrEmpty(Habit.TargetUnit) ? "Amount" : $"Amount ({Habit.TargetUnit})")"
+					HelperText="Optional" Min="0m" Format="0.##" HideSpinButtons="true" Class="mb-3" />
+			}
+
+			<MudTextField @bind-Value="_model.Notes" For="@(() => _model.Notes)" Label="Notes"
+				HelperText="Optional, up to 500 characters" Lines="3" Sizing="InputSizing.Auto" Class="mb-3" />
+
+			@if (_error is not null)
+			{
+				<MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+			}
+		</EditForm>
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="Cancel">Cancel</MudButton>
+		<MudButton ButtonType="ButtonType.Submit" form="entry-form" Variant="Variant.Filled" Color="Color.Primary"
+			Disabled="_busy">Save</MudButton>
+	</DialogActions>
+</MudDialog>
+
+@code {
+	[CascadingParameter]
+	private IMudDialogInstance MudDialog { get; set; } = null!;
+
+	[Parameter, EditorRequired]
+	public HabitResponse Habit { get; set; } = null!;
+
+	[Parameter]
+	public DateOnly? FixedDate { get; set; }
+
+	private readonly EntryForm _model = new();
+	private string? _error;
+	private bool _busy;
+
+	protected override void OnInitialized()
+	{
+		_model.Date = (FixedDate ?? LocalDate.Today).ToDateTime(TimeOnly.MinValue);
+		_model.ActualValue = Habit.TargetValue;
+	}
+
+	private void Cancel() => MudDialog.Cancel();
+
+	private async Task SaveAsync()
+	{
+		_busy = true;
+		_error = null;
+
+		var notes = string.IsNullOrWhiteSpace(_model.Notes) ? null : _model.Notes.Trim();
+		var actualValue = Habit.TrackingType == TrackingType.Quantified ? _model.ActualValue : null;
+
+		try
+		{
+			var entry = await Habits.LogEntryAsync(Habit.Id,
+				new LogEntryRequest(DateOnly.FromDateTime(_model.Date!.Value), actualValue, notes));
+			MudDialog.Close(DialogResult.Ok(entry));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	// The rules repeat the ones on LogEntryRequest in Contracts.
+	private class EntryForm
+	{
+		[Required(ErrorMessage = "Choose a date.")]
+		public DateTime? Date { get; set; }
+
+		public decimal? ActualValue { get; set; }
+
+		[MaxLength(500, ErrorMessage = "Notes cannot exceed 500 characters.")]
+		public string? Notes { get; set; }
+	}
+}

@@ -1,0 +1,229 @@
+@page "/habits/{Id:int}"
+@inject HabitsClient Habits
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>@(_habit?.Name ?? "Habit")</PageTitle>
+
+<MudButton Href="habits" StartIcon="@Icons.Material.Filled.ArrowBack" Variant="Variant.Text" Class="mb-2">Habits</MudButton>
+
+@if (_loadError is not null)
+{
+	<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+	<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+}
+else if (_notFound)
+{
+	<MudText>This habit does not exist. It may have been deleted.</MudText>
+}
+else if (_habit is null || _stats is null)
+{
+	<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+	<div class="d-flex align-center flex-wrap gap-2 mb-1">
+		<MudText Typo="Typo.h4" Class="flex-grow-1">@_habit.Name</MudText>
+		<MudButton StartIcon="@Icons.Material.Filled.EventAvailable" Variant="Variant.Filled" Color="Color.Primary"
+			OnClick="LogEntryAsync" Disabled="!_habit.IsActive">Log entry</MudButton>
+		<MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="EditAsync" aria-label="Edit" title="Edit" />
+		<MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync" aria-label="Delete" title="Delete" />
+	</div>
+
+	<div class="d-flex flex-wrap gap-1 mb-2">
+		<MudChip T="string" Size="Size.Small">@_habit.TrackingType</MudChip>
+		@if (!_habit.IsActive)
+		{
+			<MudChip T="string" Size="Size.Small">Inactive</MudChip>
+		}
+		@if (HabitText.Target(_habit) is { } target)
+		{
+			<MudChip T="string" Size="Size.Small">Target: @target</MudChip>
+		}
+	</div>
+	@if (!string.IsNullOrEmpty(_habit.Description))
+	{
+		<MudText Class="mb-2">@_habit.Description</MudText>
+	}
+	<MudText Typo="Typo.caption" Class="d-block mb-4">Created @HabitText.Date(DateOnly.FromDateTime(_habit.CreatedAt.ToLocalTime()))</MudText>
+
+	<MudGrid Spacing="2" Class="mb-4">
+		<StatTile Label="Done today" Value="@(_stats.CompletedToday ? "Yes" : "No")" />
+		<StatTile Label="Current streak" Value="@_stats.CurrentStreak.ToString()" />
+		<StatTile Label="Longest streak" Value="@_stats.LongestStreak.ToString()" />
+		<StatTile Label="Total" Value="@_stats.TotalCompletions.ToString()" />
+		<StatTile Label="Last 7 days" Value="@HabitText.Percent(_stats.CompletionRateLast7Days)" />
+		<StatTile Label="Last 30 days" Value="@HabitText.Percent(_stats.CompletionRateLast30Days)" />
+	</MudGrid>
+
+	<MudText Typo="Typo.h6" Class="mb-2">History</MudText>
+	<div class="d-flex flex-wrap align-center gap-3 mb-2">
+		<MudDatePicker Date="_from" DateChanged="FromChangedAsync" Label="From" Clearable="true" MaxDate="DateTime.Today" Style="max-width: 180px" />
+		<MudDatePicker Date="_to" DateChanged="ToChangedAsync" Label="To" Clearable="true" MaxDate="DateTime.Today" Style="max-width: 180px" />
+	</div>
+
+	@if (_entries is null)
+	{
+		<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+	}
+	else if (_entries.Count == 0)
+	{
+		<MudText>No entries@(_from.HasValue || _to.HasValue ? " in this date range" : "").</MudText>
+	}
+	else
+	{
+		<MudTable Items="_entries" Dense="true" Hover="true" Breakpoint="Breakpoint.Xs" Elevation="0" Outlined="true">
+			<HeaderContent>
+				<MudTh>Date</MudTh>
+				@if (_habit.TrackingType == TrackingType.Quantified)
+				{
+					<MudTh>Amount</MudTh>
+				}
+				<MudTh>Notes</MudTh>
+				<MudTh></MudTh>
+			</HeaderContent>
+			<RowTemplate>
+				<MudTd DataLabel="Date">@HabitText.Date(context.CompletedAt)</MudTd>
+				@if (_habit.TrackingType == TrackingType.Quantified)
+				{
+					<MudTd DataLabel="Amount">@HabitText.Value(context.ActualValue, _habit)</MudTd>
+				}
+				<MudTd DataLabel="Notes" Style="white-space: pre-wrap">@context.Notes</MudTd>
+				<MudTd Style="text-align: right">
+					<MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="() => DeleteEntryAsync(context)"
+						aria-label="Delete entry" title="Delete entry" />
+				</MudTd>
+			</RowTemplate>
+		</MudTable>
+		<MudText Typo="Typo.caption" Class="d-block mt-1">
+			@_entries.Count @(_entries.Count == 1 ? "entry" : "entries"). An entry cannot be edited; delete it and log it again.
+		</MudText>
+	}
+}
+
+@code {
+	[Parameter]
+	public int Id { get; set; }
+
+	private HabitResponse? _habit;
+	private HabitStatsResponse? _stats;
+	private List<HabitEntryResponse>? _entries;
+	private DateTime? _from;
+	private DateTime? _to;
+	private bool _notFound;
+	private string? _loadError;
+
+	protected override Task OnParametersSetAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		try
+		{
+			_habit = await Habits.GetByIdAsync(Id);
+			_notFound = _habit is null;
+			if (_habit is null)
+				return;
+
+			var statsTask = Habits.GetStatsAsync(Id);
+			var entriesTask = LoadEntriesAsync();
+			_stats = await statsTask;
+			await entriesTask;
+		}
+		catch (ApiException ex)
+		{
+			_loadError = ex.Message;
+		}
+	}
+
+	private async Task LoadEntriesAsync()
+	{
+		_entries = await Habits.GetEntriesAsync(Id,
+			_from.HasValue ? DateOnly.FromDateTime(_from.Value) : null,
+			_to.HasValue ? DateOnly.FromDateTime(_to.Value) : null);
+	}
+
+	private async Task FromChangedAsync(DateTime? value)
+	{
+		_from = value;
+		await ReloadEntriesAsync();
+	}
+
+	private async Task ToChangedAsync(DateTime? value)
+	{
+		_to = value;
+		await ReloadEntriesAsync();
+	}
+
+	private async Task ReloadEntriesAsync()
+	{
+		_entries = null;
+		try
+		{
+			await LoadEntriesAsync();
+		}
+		catch (ApiException ex)
+		{
+			_entries = [];
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+	}
+
+	private async Task LogEntryAsync()
+	{
+		var parameters = new DialogParameters<EntryDialog> { { x => x.Habit, _habit! } };
+		var dialog = await Dialogs.ShowAsync<EntryDialog>($"Log entry: {_habit!.Name}", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+		{
+			Snackbar.Add("Entry saved.", Severity.Success);
+			await LoadAsync();
+		}
+	}
+
+	private async Task EditAsync()
+	{
+		var parameters = new DialogParameters<HabitDialog> { { x => x.Habit, _habit } };
+		var dialog = await Dialogs.ShowAsync<HabitDialog>($"Edit habit: {_habit!.Name}", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task DeleteAsync()
+	{
+		if (await HabitActions.ConfirmDeleteAsync(Dialogs, _habit!) != true)
+			return;
+
+		try
+		{
+			await Habits.DeleteAsync(Id);
+			Snackbar.Add($"'{_habit!.Name}' was deleted.", Severity.Success);
+			Navigation.NavigateTo("habits");
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+	}
+
+	private async Task DeleteEntryAsync(HabitEntryResponse entry)
+	{
+		var confirmed = await Dialogs.ShowMessageBoxAsync(
+			"Delete entry",
+			$"Delete the entry for {HabitText.Date(entry.CompletedAt)}?",
+			yesText: "Delete",
+			cancelText: "Cancel");
+		if (confirmed != true)
+			return;
+
+		try
+		{
+			await Habits.DeleteEntryAsync(Id, entry.Id);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+}

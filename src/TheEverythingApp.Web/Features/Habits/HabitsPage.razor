@@ -1,0 +1,211 @@
+@page "/habits"
+@inject HabitsClient Habits
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Habits</PageTitle>
+
+<div class="d-flex align-center flex-wrap gap-2 mb-4">
+	<MudText Typo="Typo.h4" Class="flex-grow-1">Habits</MudText>
+	<MudSwitch T="bool" Value="_showInactive" ValueChanged="ShowInactiveChangedAsync" Label="Show inactive" Color="Color.Primary" />
+	<MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">New habit</MudButton>
+</div>
+
+<MudText Typo="Typo.subtitle1" Class="mb-2">Today: @HabitText.Date(LocalDate.Today)</MudText>
+
+@if (_items is null)
+{
+	@if (_loadError is null)
+	{
+		<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+	}
+	else
+	{
+		<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+		<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+	}
+}
+else if (_items.Count == 0)
+{
+	<MudText>@(_showInactive ? "There are no habits yet." : "There are no active habits.") Create one with <b>New habit</b>.</MudText>
+}
+else
+{
+	<MudStack Spacing="2">
+		@foreach (var item in _items)
+		{
+			var habit = item.Habit;
+			var stats = item.Stats;
+			<MudPaper Class="pa-3" Outlined="true" Style="@(habit.IsActive ? null : "opacity: 0.6")">
+				<div class="d-flex align-start gap-2">
+					<MudCheckBox T="bool" Value="stats.CompletedToday" ValueChanged="_ => ToggleTodayAsync(item)"
+						Disabled="!habit.IsActive || _busyHabitId == habit.Id" Color="Color.Success"
+						aria-label="@($"Done today: {habit.Name}")" Class="mt-n2 ml-n2" />
+					<div class="flex-grow-1" style="min-width: 0">
+						<div class="d-flex align-center flex-wrap gap-1">
+							<MudLink Href="@($"habits/{habit.Id}")" Typo="Typo.h6" Underline="Underline.Hover">@habit.Name</MudLink>
+							@if (!habit.IsActive)
+							{
+								<MudChip T="string" Size="Size.Small">Inactive</MudChip>
+							}
+						</div>
+						@if (!string.IsNullOrEmpty(habit.Description))
+						{
+							<MudText Typo="Typo.body2" Class="mud-text-secondary">@habit.Description</MudText>
+						}
+						@if (HabitText.Target(habit) is { } target)
+						{
+							<MudText Typo="Typo.body2">Target: @target</MudText>
+						}
+						@if (stats.TodayEntry is { } todayEntry && (todayEntry.ActualValue.HasValue || !string.IsNullOrEmpty(todayEntry.Notes)))
+						{
+							<MudText Typo="Typo.body2">
+								Today: @HabitText.Value(todayEntry.ActualValue, habit)@(todayEntry.ActualValue.HasValue && !string.IsNullOrEmpty(todayEntry.Notes) ? " · " : "")@todayEntry.Notes
+							</MudText>
+						}
+						<MudText Typo="Typo.caption" Class="d-block mt-1">
+							Streak @stats.CurrentStreak (best @stats.LongestStreak) · @stats.TotalCompletions total ·
+							7 days @HabitText.Percent(stats.CompletionRateLast7Days) · 30 days @HabitText.Percent(stats.CompletionRateLast30Days)
+						</MudText>
+					</div>
+					<MudMenu Icon="@Icons.Material.Filled.MoreVert" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+						aria-label="@($"Actions: {habit.Name}")">
+						<MudMenuItem Icon="@Icons.Material.Filled.EventAvailable" OnClick="() => LogEntryAsync(habit)" Disabled="!habit.IsActive">Log entry</MudMenuItem>
+						<MudMenuItem Icon="@Icons.Material.Filled.History" Href="@($"habits/{habit.Id}")">Details and history</MudMenuItem>
+						<MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="() => EditAsync(habit)">Edit</MudMenuItem>
+						<MudMenuItem Icon="@Icons.Material.Filled.Delete" OnClick="() => DeleteAsync(habit)">Delete</MudMenuItem>
+					</MudMenu>
+				</div>
+			</MudPaper>
+		}
+	</MudStack>
+}
+
+@code {
+	private List<HabitItem>? _items;
+	private string? _loadError;
+	private bool _showInactive;
+	private int? _busyHabitId;
+
+	private record HabitItem(HabitResponse Habit, HabitStatsResponse Stats);
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		try
+		{
+			var habitsTask = Habits.GetAllAsync(_showInactive);
+			var statsTask = Habits.GetAllStatsAsync(_showInactive);
+			var habits = await habitsTask;
+			var stats = (await statsTask).ToDictionary(s => s.HabitId);
+
+			// Inactive habits after the active ones; both lists are sorted by name by the API.
+			_items = habits
+				.Where(h => stats.ContainsKey(h.Id))
+				.OrderBy(h => !h.IsActive)
+				.Select(h => new HabitItem(h, stats[h.Id]))
+				.ToList();
+		}
+		catch (ApiException ex)
+		{
+			_items = null;
+			_loadError = ex.Message;
+		}
+	}
+
+	private async Task ShowInactiveChangedAsync(bool value)
+	{
+		_showInactive = value;
+		await LoadAsync();
+	}
+
+	private async Task ToggleTodayAsync(HabitItem item)
+	{
+		var habit = item.Habit;
+		_busyHabitId = habit.Id;
+		try
+		{
+			if (item.Stats.TodayEntry is { } entry)
+			{
+				await Habits.DeleteEntryAsync(habit.Id, entry.Id);
+			}
+			else if (habit.TrackingType == TrackingType.Quantified)
+			{
+				// A Quantified habit asks for the amount; the dialog fills in the target.
+				if (!await ShowEntryDialogAsync(habit, LocalDate.Today))
+					return;
+			}
+			else
+			{
+				await Habits.LogEntryAsync(habit.Id, new LogEntryRequest(LocalDate.Today, null, null));
+			}
+
+			await LoadAsync();
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+			await LoadAsync();
+		}
+		finally
+		{
+			_busyHabitId = null;
+		}
+	}
+
+	private async Task LogEntryAsync(HabitResponse habit)
+	{
+		if (await ShowEntryDialogAsync(habit, null))
+		{
+			Snackbar.Add("Entry saved.", Severity.Success);
+			await LoadAsync();
+		}
+	}
+
+	private async Task<bool> ShowEntryDialogAsync(HabitResponse habit, DateOnly? fixedDate)
+	{
+		var parameters = new DialogParameters<EntryDialog>
+		{
+			{ x => x.Habit, habit },
+			{ x => x.FixedDate, fixedDate }
+		};
+		var dialog = await Dialogs.ShowAsync<EntryDialog>($"Log entry: {habit.Name}", parameters, DialogDefaults.Options);
+		var result = await dialog.Result;
+		return result is { Canceled: false };
+	}
+
+	private async Task CreateAsync()
+	{
+		var parameters = new DialogParameters<HabitDialog> { { x => x.Habit, null } };
+		var dialog = await Dialogs.ShowAsync<HabitDialog>("New habit", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task EditAsync(HabitResponse habit)
+	{
+		var parameters = new DialogParameters<HabitDialog> { { x => x.Habit, habit } };
+		var dialog = await Dialogs.ShowAsync<HabitDialog>($"Edit habit: {habit.Name}", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task DeleteAsync(HabitResponse habit)
+	{
+		if (await HabitActions.ConfirmDeleteAsync(Dialogs, habit) != true)
+			return;
+
+		try
+		{
+			await Habits.DeleteAsync(habit.Id);
+			Snackbar.Add($"'{habit.Name}' was deleted.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+}

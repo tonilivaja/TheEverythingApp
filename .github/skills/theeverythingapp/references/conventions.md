@@ -80,7 +80,10 @@ The frontend is `src/TheEverythingApp.Web` (see [architecture.md](./architecture
 
 - Request and response types come from `Contracts`. Do not declare a DTO in `Web`; if the client needs a new field, change the record in `Contracts`
 - `Web` references only `Contracts`. Everything in `Web` is downloaded to the browser, so it must not contain secrets or server-side code
-- Call the API through the injected `HttpClient` with relative URLs (`api/habits`), with `GetFromJsonAsync`, `PostAsJsonAsync` and so on. Do not set an absolute API address and do not add an `Authorization` header; the browser sends the `jwt` cookie
+- Call the API through the feature's client class (`Features/{Feature}/{Feature}Client.cs`, registered as `Scoped` in `Program.cs`), not from the page. The client uses the injected `HttpClient` with relative URLs (`api/habits`) and throws `ApiException` for a failed call. Do not set an absolute API address and do not add an `Authorization` header; the browser sends the `jwt` cookie
+- Pages and dialogs catch `ApiException` and show its message: in the dialog that caused it, otherwise with `ISnackbar`
+- Dialogs are `MudDialog` components with a `[CascadingParameter] IMudDialogInstance`. A dialog that saves something calls the API itself, shows errors inside the dialog, and closes with `DialogResult.Ok(savedRecord)`. Open dialogs with `DialogDefaults.Options`
+- For grey secondary text use `Class="mud-text-secondary"`. `Color.Secondary` is the theme's pink accent color
 - Use MudBlazor components (`MudButton`, `MudTextField`, `MudText`, ...) instead of plain HTML elements with custom CSS. There is no Bootstrap
 - `.razor`, `.html`, `.css` and `.js` files use tab indentation like the C# files
 - Feature code goes in `Features/{Feature}/` (namespace `TheEverythingApp.Web.Features.{Feature}`), the same slice layout as the backend: the pages and the services they use. `Pages/` has the pages that belong to no feature (Home, NotFound), `Layout/` has the layout. Add `@using TheEverythingApp.Web.Features.{Feature}` to `_Imports.razor` when other components use the feature's types
@@ -89,4 +92,4 @@ The frontend is `src/TheEverythingApp.Web` (see [architecture.md](./architecture
 - Login, register and logout go through `CookieAuthenticationStateProvider`, so the auth state is updated. Do not call the `api/auth/` endpoints from a page directly
 - Forms use `EditForm` with `DataAnnotationsValidator` and a form model class declared in the page (`private class ...Form`), then build the `Contracts` record from it on submit. The `Contracts` records cannot be the form model: they are immutable, and `DataAnnotationsValidator` does not read attributes on record constructor parameters. When the record has validation attributes, repeat them on the form model and say so in a comment
 
-One rule applies to any client of the API: dates sent to the API (entry dates, the `today` parameter of the stats endpoint) are the user's local calendar date as `YYYY-MM-DD`, not the UTC date. In Blazor WebAssembly, `DateOnly.FromDateTime(DateTime.Now)` gives that date; `DateTime.UtcNow` does not.
+One rule applies to any client of the API: dates sent to the API (entry dates, the `today` parameter of the stats endpoint) are the user's local calendar date as `YYYY-MM-DD`, not the UTC date. In the Web project, use `LocalDate.Today` (`DateOnly.FromDateTime(DateTime.Now)`) and `LocalDate.ToQuery` for the query string; `DateTime.UtcNow` gives the wrong date.
