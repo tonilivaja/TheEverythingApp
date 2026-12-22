@@ -1,0 +1,55 @@
+@* The period for an export or an import: a preset, or From and To dates for Custom. *@
+
+<div class="d-flex flex-wrap align-start gap-3">
+	<MudSelect T="DateRangePreset" Value="Range.Preset" ValueChanged="PresetChangedAsync" Label="@Label"
+		Variant="Variant.Outlined" Margin="Margin.Dense" Style="width: 180px">
+		@foreach (var preset in Enum.GetValues<DateRangePreset>())
+		{
+			<MudSelectItem Value="preset">@DateRange.Name(preset)</MudSelectItem>
+		}
+	</MudSelect>
+	@if (Range.Preset == DateRangePreset.Custom)
+	{
+		<MudDatePicker Variant="Variant.Outlined" Margin="Margin.Dense" Label="From" Clearable="true" Style="width: 170px"
+			Date="Range.CustomFrom" DateChanged="FromChangedAsync" />
+		<MudDatePicker Variant="Variant.Outlined" Margin="Margin.Dense" Label="To" Clearable="true" Style="width: 170px"
+			Date="Range.CustomTo" DateChanged="ToChangedAsync" />
+	}
+</div>
+@if (!Range.IsValid(LocalDate.Today))
+{
+	<MudText Typo="Typo.body2" Color="Color.Error" Class="mt-1">'From' must not be after 'To'.</MudText>
+}
+else if (Range.Resolve(LocalDate.Today) is ({ } from, { } to) && Range.Preset != DateRangePreset.Custom)
+{
+	<MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@HabitText.Date(from) – @HabitText.Date(to)</MudText>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public DateRange Range { get; set; } = null!;
+
+	[Parameter]
+	public string Label { get; set; } = "Period";
+
+	[Parameter]
+	public EventCallback Changed { get; set; }
+
+	private Task PresetChangedAsync(DateRangePreset preset)
+	{
+		Range.Preset = preset;
+		return Changed.InvokeAsync();
+	}
+
+	private Task FromChangedAsync(DateTime? date)
+	{
+		Range.CustomFrom = date;
+		return Changed.InvokeAsync();
+	}
+
+	private Task ToChangedAsync(DateTime? date)
+	{
+		Range.CustomTo = date;
+		return Changed.InvokeAsync();
+	}
+}

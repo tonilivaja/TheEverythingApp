@@ -89,7 +89,7 @@ else
 		</table>
 	</div>
 	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
-		Done or not done habits: each tap changes the cell from empty to ✓, to ✗, and back to empty. A week belongs to the month of its Monday. A finished week shows its result when every day is filled in.
+		Done or not done habits: each tap changes the cell from empty to ✓, to ✗, and back to empty. A blue dot marks an entry with notes; the habit's details page shows them. A week belongs to the month of its Monday. A finished week shows its result when every day is filled in.
 	</MudText>
 }
 
@@ -148,11 +148,11 @@ else
 			var habits = await habitsTask;
 			var entries = await entriesTask;
 
-			// Inactive habits only when they have entries in these weeks.
+			// Inactive habits only when they have entries in these weeks. The API returns the habits in the
+			// order set on the Habits page.
 			var habitIdsWithEntries = entries.Select(e => e.HabitId).ToHashSet();
 			_habits = habits
 				.Where(h => h.IsActive || habitIdsWithEntries.Contains(h.Id))
-				.OrderBy(h => h.CreatedAt)
 				.ToList();
 			_entries = entries.ToDictionary(e => (e.HabitId, e.CompletedAt));
 
@@ -227,6 +227,7 @@ else
 			"cell editable",
 			entry is not null && habit.TrackingType == TrackingType.Binary ? (entry.IsDone ? "done" : "not-done") : null,
 			missingValue ? "missing" : null,
+			string.IsNullOrEmpty(entry?.Notes) ? null : "has-note",
 			_busyHabitId == habit.Id && _busyDate == date ? "busy" : null
 		}.OfType<string>());
 	}
@@ -270,44 +271,25 @@ else
 		if (date > _today || _busyHabitId is not null)
 			return;
 
-		// A Binary habit without labels cycles at once: empty → done (✓) → not done (✗) → empty.
-		// Everything else opens the entry dialog.
-		if (habit.TrackingType == TrackingType.Binary && !habit.UsesLabels)
+		_busyHabitId = habit.Id;
+		_busyDate = date;
+		var changed = false;
+		try
 		{
-			_busyHabitId = habit.Id;
-			_busyDate = date;
-			try
-			{
-				if (entry is null)
-					await Habits.LogEntryAsync(habit.Id, new LogEntryRequest(date, null, null));
-				else if (entry.IsDone)
-					await Habits.UpdateEntryAsync(habit.Id, entry.Id, new UpdateEntryRequest(null, entry.Notes, null, IsDone: false));
-				else
-					await Habits.DeleteEntryAsync(habit.Id, entry.Id);
-			}
-			catch (ApiException ex)
-			{
-				Snackbar.Add(ex.Message, Severity.Error);
-			}
-			finally
-			{
-				_busyHabitId = null;
-				_busyDate = null;
-			}
-			await ReloadEntriesAsync();
-			return;
+			changed = await HabitActions.EditDayAsync(Habits, Dialogs, habit, date, entry);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+			changed = true;
+		}
+		finally
+		{
+			_busyHabitId = null;
+			_busyDate = null;
 		}
 
-		var parameters = new DialogParameters<EntryDialog>
-		{
-			{ x => x.Habit, habit },
-			{ x => x.Entry, entry },
-			{ x => x.FixedDate, date },
-			{ x => x.PrefillTarget, false }
-		};
-		var title = $"{habit.Name}: {HabitText.Date(date)}";
-		var dialog = await Dialogs.ShowAsync<EntryDialog>(title, parameters, DialogDefaults.Options);
-		if (await dialog.Result is { Canceled: false })
+		if (changed)
 			await ReloadEntriesAsync();
 	}
 }

@@ -3,7 +3,7 @@
 A personal assistant app for a single user. It currently tracks habits; more features are planned.
 
 - **Backend**: .NET 10 Web API with PostgreSQL, in `src/`
-- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration and the Habits pages.
+- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration, the dashboard, the Habits pages and Settings (password, export and import).
 
 This file explains how to run and use the app on a local Windows machine. Project internals are documented in [AGENTS.md](AGENTS.md) and the skill it links to.
 
@@ -64,11 +64,11 @@ The same address serves the frontend: open `https://localhost:7126/`. When Visua
 
 The app is light or dark depending on the setting of your device, and switches when that setting changes.
 
-You stay signed in for 24 hours. After that, the app shows the sign-in page again. In the app installed on the iPhone home screen, you sign in once separately, because it does not share cookies with Safari.
+You stay signed in for 60 days. After that, the app shows the sign-in page again. In the app installed on the iPhone home screen, you sign in once separately, because it does not share cookies with Safari.
 
 ### Habits
 
-The **Dashboard** (the first page after signing in) shows how many habits you have filled in today, how many are on track this week, the average completion of the last 7 days, your best current streak, and a table of this week with every habit's ✓, ✗ or amount per day. **Fill in** opens the month view.
+The **Dashboard** (the first page after signing in) shows how many habits you have filled in today, how many are on track this week, the share of days in the last 7 days that met the goal (average of all habits), your best week streak, and a table of this week with every habit's ✓, ✗ or amount per day. Tap a day up to today to fill it in, the same as in the month view. **Month view** opens the month.
 
 Open **Month view** or **Habits** in the sidebar. All dates are the local date of the device you use, and are written as 22.12.2026., whatever the language of the browser.
 
@@ -79,6 +79,7 @@ Open **Month view** or **Habits** in the sidebar. All dates are the local date o
 - For an amount, enter 0 on a day with nothing to report: the week's average is shown only when all 7 days have a value. Until then the summary says how many days are missing, and past days without a value show "–".
 - Mark every day of a done or not done habit with ✓ or ✗. A finished week with days left empty shows how many are missing instead of a color.
 - **Summary colors**: green when the goal is met, red when it is not. The current week has no color, except when the result is already certain: for example an "at least 4 days" goal is green after the 4th ✓ and red after the 4th ✗, and an "at most 2 days" limit is red after the 3rd ✓. A habit without a goal has no color. Hover over a summary cell for an explanation.
+- A small blue dot after a value means the entry has notes. Hover over the cell to read them, or open the habit's details page.
 - The table scrolls sideways on a phone; the day column and the habit names stay in place. The current month opens at today's row.
 
 The **Habits** page is for creating and managing habits and shows streak statistics:
@@ -87,12 +88,27 @@ The **Habits** page is for creating and managing habits and shows streak statist
   - **Binary**: you either did it or you did not. It can have a weekly goal: at least or at most a number of days per week, for example at least 4 trainings. Turn on **Record labels** to note what you did each day, for example "Push" or "Legs" for training, or several supplements for one day.
   - **Quantified**: it has a daily goal, at least or at most a target value, with an optional unit (up to 10 characters). For example at least 10000 steps, or at most 2200 kcal.
   The tracking type cannot be changed later. The goals color the weekly summary in the month view.
-- **Mark a habit as done today**: check the box next to it. For a Quantified habit, a dialog asks for the amount (filled in with the target) and optional notes. For a habit with labels, the dialog asks for the labels: type a new one and press Enter, or click one you used before. Uncheck the box to remove today's entry. If today is marked ✗ in the month view, checking the box changes it to done. Streaks and percentages count only days marked done.
+- **Mark a habit as done today**: check the box next to it. For a Quantified habit, a dialog asks for the amount (filled in with the target) and optional notes. For a habit with labels, the dialog asks for the labels: type a new one and press Enter, or click one you used before. Uncheck the box to remove today's entry. If today is marked ✗ in the month view, checking the box changes it to done.
 - **Log an entry for another day, or with notes**: the menu (⋮) next to the habit → **Log entry**. You can choose any date up to today. Each habit can have one entry per day.
-- **See statistics**: each habit shows its current and longest streak, the number of completions, and the completion rate for the last 7 and 30 days.
+- **See statistics**: each habit shows:
+  - **Week streak**: weeks in a row on track, with the best one below. A week is on track by the same rules as the green summary in the month view. The current week counts once its goal is reached; until then the streak shows the finished weeks. A habit without a goal shows "–".
+  - **7 days** and **30 days**: the share of days that met the goal. For an amount, a day within the target; for an "at most" habit, a day marked ✗; for other done or not done habits, a day marked ✓. Days before the habit was created are not counted, and today counts once it is filled in.
+  The details page also shows how many of the last finished weeks (at most 12) were on track.
+- **Change the order**: **Reorder**, then the arrows next to each habit, then **Done**. The order is also used in the month view and on the dashboard.
 - **See past entries**: click the habit's name. The details page shows the statistics and all entries, newest first, and can be limited with From and To dates. To change an entry, tap its cell in the month view.
 - **Change a habit**: the menu → **Edit**, or the pencil on the details page. Turning off **Active** hides the habit from the list and keeps its history; **Show inactive** shows it again.
 - **Delete a habit**: the menu → **Delete**. This deletes all its entries as well.
+
+### Settings
+
+Open **Settings** in the sidebar.
+
+- **Change your password**: enter the current password and the new one (at least 6 characters) twice. Devices that are already signed in stay signed in until their session ends.
+- **Export**: choose a period (all dates, this month, last month, this year, last year, or custom dates) and **Download**. The file is a JSON file with all your habits and their entries in that period. Keep it as a backup.
+- **Import**: **Choose file** and pick a file exported from this app. The page shows what is in it. Choose which period of the file to import, and whether an entry in the file replaces an entry you already have on the same date (otherwise your entry is kept). Then **Import**.
+  - Habits are matched by name. A habit you do not have is created as it is in the file. A habit you have keeps its settings; only its entries are imported.
+  - A habit in the file with the same name as one of yours but another tracking type (for example Binary and Quantified) is not imported. The page names it.
+  - The import is complete or nothing is imported. A file can be up to 20 MB.
 
 ### API browser
 
@@ -111,7 +127,7 @@ The API can also be used directly at `https://localhost:7126/scalar/v1`, for exa
 
 | Problem | Cause and fix |
 |---|---|
-| Endpoints return `401` in the API browser | You are not signed in, or the 24-hour session has expired. Sign in in the app or call `POST /api/auth/login`. |
+| Endpoints return `401` in the API browser | You are not signed in, or the 60-day session has expired. Sign in in the app or call `POST /api/auth/login`. |
 | Sign-in shows "Login failed (500)." | The API cannot reach the database. Start the database container with the `docker compose` command above. |
 | The API fails on startup or on the first request with a database connection error | The database container is not running. Start it with the `docker compose` command above. |
 | The API returns an error that a table does not exist | The migrations were not applied. Run the `dotnet ef database update` command above. |

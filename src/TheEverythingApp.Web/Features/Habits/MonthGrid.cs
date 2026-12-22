@@ -31,7 +31,7 @@ public static class MonthGrid
 		return weeks;
 	}
 
-	public static DateOnly MondayOf(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+	public static DateOnly MondayOf(DateOnly date) => HabitWeek.MondayOf(date);
 
 	// The month whose page shows this date.
 	public static (int Year, int Month) MonthOf(DateOnly date)
@@ -40,73 +40,60 @@ public static class MonthGrid
 		return (monday.Year, monday.Month);
 	}
 
+	// The text and color of a week summary. The result itself comes from HabitWeek.Evaluate (Contracts),
+	// which the API uses for the week streaks as well.
 	public static WeekSummary Summarize(HabitResponse habit, IReadOnlyCollection<HabitEntryResponse> weekEntries, DateOnly weekStart, DateOnly today)
 	{
-		if (weekStart > today)
+		var outcome = HabitWeek.Evaluate(habit.TrackingType, habit.GoalDirection, habit.WeeklyGoalDays, habit.TargetValue,
+			weekEntries.Select(e => new WeekEntry(e.IsDone, e.ActualValue)).ToList(), weekStart, today);
+
+		if (outcome.Result == WeekResult.Future)
 			return new WeekSummary("", SummaryState.None);
 
-		var finished = weekStart.AddDays(6) < today;
 		var atMost = habit.GoalDirection == GoalDirection.AtMost;
 
 		if (habit.TrackingType == TrackingType.Binary)
 		{
-			// Every day is done (✓), not done (✗), or open (no entry yet).
-			var done = weekEntries.Count(e => e.IsDone);
-			var open = 7 - weekEntries.Count;
-			var text = $"{done}/7";
-
-			if (habit.WeeklyGoalDays is not { } goal)
-			{
-				return finished && open > 0
-					? Missing(open)
-					: new WeekSummary(text, SummaryState.None);
-			}
-
-			// The color is shown as soon as the open days can no longer change it,
-			// also in the current week: at least 4 with 4 ✓ is green, with 4 ✗ it is red.
-			var most = done + open;
-			var certainGreen = atMost ? most <= goal : done >= goal;
-			var certainRed = atMost ? done > goal : most < goal;
+			var text = $"{outcome.Done}/7";
+			var goal = habit.WeeklyGoalDays ?? 0;
 			var goalText = $"{(atMost ? "At most" : "At least")} {goal} {(goal == 1 ? "day" : "days")}";
 
-			if (certainGreen)
-				return new WeekSummary(text, SummaryState.Green, goalText);
-			if (certainRed)
-				return new WeekSummary(text, SummaryState.Red, goalText);
-			return finished
-				? Missing(open)
-				: new WeekSummary(text, SummaryState.Neutral, $"{goalText}; the week is not over");
+			return outcome.Result switch
+			{
+				WeekResult.OnTrack => new WeekSummary(text, SummaryState.Green, goalText),
+				WeekResult.Missed => new WeekSummary(text, SummaryState.Red, goalText),
+				_ when outcome.Finished && outcome.Open > 0 => Missing(outcome.Open),
+				WeekResult.NoGoal => new WeekSummary(text, SummaryState.None),
+				_ => new WeekSummary(text, SummaryState.Neutral, $"{goalText}; the week is not over")
+			};
 		}
 
-		var values = weekEntries
-			.Where(e => e.ActualValue.HasValue)
-			.Select(e => e.ActualValue!.Value)
-			.ToList();
-
-		if (!finished)
+		if (!outcome.Finished)
 		{
-			return values.Count == 0
+			return outcome.Average is not { } soFar
 				? new WeekSummary("", SummaryState.Neutral)
-				: new WeekSummary(Average(values.Average()), SummaryState.Neutral,
-					$"Average of {values.Count} {(values.Count == 1 ? "day" : "days")} so far; the week is not over");
+				: new WeekSummary(Average(soFar), SummaryState.Neutral,
+					$"Average of {outcome.Done} {(outcome.Done == 1 ? "day" : "days")} so far; the week is not over");
 		}
 
-		var missing = 7 - values.Count;
-		if (missing > 0)
-			return new WeekSummary($"{missing} missing", SummaryState.Neutral, "The average is shown when all 7 days have a value");
+		if (outcome.Open > 0)
+			return new WeekSummary($"{outcome.Open} missing", SummaryState.Neutral, "The average is shown when all 7 days have a value");
 
-		var average = values.Average();
+		var average = outcome.Average!.Value;
 		if (habit.TargetValue is not { } target)
 			return new WeekSummary(Average(average), SummaryState.None);
 
 		// The color compares the exact average; the text is rounded.
-		var green = atMost ? average <= target : average >= target;
-		return new WeekSummary(Average(average), green ? SummaryState.Green : SummaryState.Red,
+		return new WeekSummary(Average(average), outcome.Result == WeekResult.OnTrack ? SummaryState.Green : SummaryState.Red,
 			$"Average {Number(average)}, goal {(atMost ? "at most" : "at least")} {Number(target)}");
 	}
 
 	private static WeekSummary Missing(int days) =>
 		new($"{days} missing", SummaryState.Neutral, "Mark every day as done (✓) or not done (✗) to see the result");
+
+	// A weekly goal: a target value (Quantified) or a number of days per week (Binary).
+	public static bool HasGoal(HabitResponse habit) =>
+		habit.TrackingType == TrackingType.Quantified ? habit.TargetValue.HasValue : habit.WeeklyGoalDays.HasValue;
 
 	// For example "≥ 10,000", "≤ 2,200 kcal" or "≥ 4/7". Empty when the habit has no goal.
 	public static string GoalShort(HabitResponse habit)

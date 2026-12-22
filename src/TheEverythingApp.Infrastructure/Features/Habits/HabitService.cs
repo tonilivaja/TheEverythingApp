@@ -25,7 +25,8 @@ public class HabitService : IHabitService
 			query = query.Where(h => h.IsActive);
 
 		var habits = await query
-			.OrderBy(h => h.Name)
+			.OrderBy(h => h.SortOrder)
+			.ThenBy(h => h.Name)
 			.ToListAsync();
 
 		return habits.Select(ToResponse);
@@ -53,7 +54,9 @@ public class HabitService : IHabitService
 			TargetUnit = quantified ? request.TargetUnit : null,
 			GoalDirection = request.GoalDirection,
 			WeeklyGoalDays = quantified ? null : request.WeeklyGoalDays,
-			UsesLabels = !quantified && request.UsesLabels
+			UsesLabels = !quantified && request.UsesLabels,
+			// A new habit goes to the end of the list.
+			SortOrder = (await _context.Habits.MaxAsync(h => (int?)h.SortOrder) ?? -1) + 1
 		};
 
 		_context.Habits.Add(habit);
@@ -83,6 +86,25 @@ public class HabitService : IHabitService
 		await _context.SaveChangesAsync();
 
 		return ToResponse(habit);
+	}
+
+	public async Task ReorderAsync(IReadOnlyList<int> habitIds)
+	{
+		var habits = await _context.Habits
+			.OrderBy(h => h.SortOrder)
+			.ThenBy(h => h.Name)
+			.ToListAsync();
+
+		// The listed habits first, in the given order (unknown ids are ignored), then the others in their current order.
+		var position = habitIds.Distinct().Select((id, index) => (id, index)).ToDictionary(x => x.id, x => x.index);
+		var ordered = habits
+			.OrderBy(h => position.TryGetValue(h.Id, out var index) ? index : int.MaxValue)
+			.ToList();
+
+		for (var i = 0; i < ordered.Count; i++)
+			ordered[i].SortOrder = i;
+
+		await _context.SaveChangesAsync();
 	}
 
 	public async Task<bool> DeleteAsync(int id)
@@ -233,17 +255,12 @@ public class HabitService : IHabitService
 
 		var referenceDate = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
-		var allDates = await _context.HabitEntries
+		var entries = await _context.HabitEntries
 			.AsNoTracking()
-			.Where(e => e.HabitId == habitId && e.IsDone)
-			.Select(e => e.CompletedAt)
+			.Where(e => e.HabitId == habitId)
 			.ToListAsync();
 
-		var todayEntry = await _context.HabitEntries
-			.AsNoTracking()
-			.SingleOrDefaultAsync(e => e.HabitId == habitId && e.CompletedAt == referenceDate);
-
-		return BuildStats(habit, allDates, todayEntry, referenceDate);
+		return BuildStats(habit, entries, referenceDate);
 	}
 
 	public async Task<IEnumerable<HabitStatsResponse>> GetAllStatsAsync(bool includeInactive = false, DateOnly? today = null)
@@ -256,101 +273,138 @@ public class HabitService : IHabitService
 			query = query.Where(h => h.IsActive);
 
 		var habits = await query
-			.OrderBy(h => h.Name)
+			.OrderBy(h => h.SortOrder)
+			.ThenBy(h => h.Name)
 			.ToListAsync();
 
 		var habitIds = habits.Select(h => h.Id).ToList();
 
-		var datesByHabit = (await _context.HabitEntries
+		// Single user, at most a few thousand entries: all of them are loaded and evaluated in memory.
+		var entriesByHabit = (await _context.HabitEntries
 			.AsNoTracking()
-			.Where(e => habitIds.Contains(e.HabitId) && e.IsDone)
-			.Select(e => new { e.HabitId, e.CompletedAt })
+			.Where(e => habitIds.Contains(e.HabitId))
 			.ToListAsync())
-			.ToLookup(e => e.HabitId, e => e.CompletedAt);
+			.ToLookup(e => e.HabitId);
 
-		var todayEntries = await _context.HabitEntries
-			.AsNoTracking()
-			.Where(e => habitIds.Contains(e.HabitId) && e.CompletedAt == referenceDate)
-			.ToDictionaryAsync(e => e.HabitId);
-
-		return habits.Select(h => BuildStats(
-			h,
-			datesByHabit[h.Id].ToList(),
-			todayEntries.GetValueOrDefault(h.Id),
-			referenceDate));
+		return habits.Select(h => BuildStats(h, entriesByHabit[h.Id].ToList(), referenceDate));
 	}
 
 	// ── HELPERS ───────────────────────────────────────────────────────────────
 
-	// allDates: the dates of the done entries. todayEntry: today's entry, done or not done.
-	private static HabitStatsResponse BuildStats(
-		Habit habit, IList<DateOnly> allDates, HabitEntry? todayEntry, DateOnly referenceDate)
+	private const int RecentWeekCount = 12;
+
+	private static HabitStatsResponse BuildStats(Habit habit, IReadOnlyList<HabitEntry> entries, DateOnly today)
 	{
-		var dateSet = new HashSet<DateOnly>(allDates);
+		var byDate = entries.ToDictionary(e => e.CompletedAt);
+		var todayEntry = byDate.GetValueOrDefault(today);
+
+		// The habit starts on the day it was created, or on its first entry if that is earlier (imported entries).
+		var start = DateOnly.FromDateTime(habit.CreatedAt);
+		if (entries.Count > 0 && entries.Min(e => e.CompletedAt) < start)
+			start = entries.Min(e => e.CompletedAt);
+
+		var weeks = EvaluateWeeks(habit, byDate, start, today);
 
 		return new HabitStatsResponse(
 			HabitId: habit.Id,
 			HabitName: habit.Name,
-			TotalCompletions: allDates.Count,
-			CurrentStreak: CalculateCurrentStreak(dateSet, referenceDate),
-			LongestStreak: CalculateLongestStreak(allDates),
-			CompletionRateLast7Days: CalculateCompletionRate(dateSet, referenceDate, 7),
-			CompletionRateLast30Days: CalculateCompletionRate(dateSet, referenceDate, 30),
+			TotalCompletions: entries.Count(e => e.IsDone),
+			CurrentWeekStreak: CurrentWeekStreak(weeks),
+			LongestWeekStreak: LongestWeekStreak(weeks),
+			RecentWeeksOnTrack: weeks.Where(w => w.Finished).TakeLast(RecentWeekCount).Count(w => w.Result == WeekResult.OnTrack),
+			RecentWeeks: weeks.Where(w => w.Finished).TakeLast(RecentWeekCount).Count(),
+			GoalRateLast7Days: GoalRate(habit, byDate, start, today, 7),
+			GoalRateLast30Days: GoalRate(habit, byDate, start, today, 30),
 			CompletedToday: todayEntry is { IsDone: true },
 			TodayEntry: todayEntry is null ? null : ToEntryResponse(todayEntry));
 	}
 
-	private static int CalculateCurrentStreak(HashSet<DateOnly> dates, DateOnly today)
+	// The results of all weeks from the week of the start to the current week, oldest first.
+	// Empty when the habit has no goal.
+	private static List<WeekOutcome> EvaluateWeeks(Habit habit, Dictionary<DateOnly, HabitEntry> byDate, DateOnly start, DateOnly today)
 	{
-		// Start from today if logged, otherwise from yesterday
-		var cursor = dates.Contains(today) ? today : today.AddDays(-1);
+		var hasGoal = habit.TrackingType == TrackingType.Quantified ? habit.TargetValue.HasValue : habit.WeeklyGoalDays.HasValue;
+		if (!hasGoal || start > today)
+			return [];
 
-		if (!dates.Contains(cursor))
+		var weeks = new List<WeekOutcome>();
+		for (var monday = HabitWeek.MondayOf(start); monday <= today; monday = monday.AddDays(7))
+		{
+			var weekEntries = Enumerable.Range(0, 7)
+				.Select(i => byDate.GetValueOrDefault(monday.AddDays(i)))
+				.OfType<HabitEntry>()
+				.Select(e => new WeekEntry(e.IsDone, e.ActualValue))
+				.ToList();
+			weeks.Add(HabitWeek.Evaluate(habit.TrackingType, habit.GoalDirection, habit.WeeklyGoalDays, habit.TargetValue,
+				weekEntries, monday, today));
+		}
+		return weeks;
+	}
+
+	// Finished weeks on track in a row, counted back from the last finished week. The current week adds one
+	// when it is already on track, and makes the streak 0 when it is already missed.
+	private static int CurrentWeekStreak(List<WeekOutcome> weeks)
+	{
+		if (weeks.Count == 0)
 			return 0;
 
-		int streak = 0;
-		while (dates.Contains(cursor))
-		{
+		var current = weeks[^1].Finished ? null : weeks[^1];
+		if (current?.Result == WeekResult.Missed)
+			return 0;
+
+		var streak = current?.Result == WeekResult.OnTrack ? 1 : 0;
+		for (var i = weeks.Count - (current is null ? 1 : 2); i >= 0 && weeks[i].Result == WeekResult.OnTrack; i--)
 			streak++;
-			cursor = cursor.AddDays(-1);
-		}
 		return streak;
 	}
 
-	private static int CalculateLongestStreak(IList<DateOnly> dates)
+	private static int LongestWeekStreak(List<WeekOutcome> weeks)
 	{
-		if (dates.Count == 0) return 0;
-
-		var sorted = dates.OrderBy(d => d).ToList();
-		int longest = 1;
-		int current = 1;
-
-		for (int i = 1; i < sorted.Count; i++)
+		int longest = 0, run = 0;
+		foreach (var week in weeks)
 		{
-			if (sorted[i] == sorted[i - 1].AddDays(1))
-			{
-				current++;
-				if (current > longest)
-					longest = current;
-			}
-			else
-			{
-				current = 1;
-			}
+			run = week.Result == WeekResult.OnTrack ? run + 1 : 0;
+			longest = Math.Max(longest, run);
 		}
-
 		return longest;
 	}
 
-	private static double CalculateCompletionRate(HashSet<DateOnly> dates, DateOnly today, int days)
+	// Share of the last `days` days (today included) that met the day's part of the goal. Days before the habit
+	// started are not counted, and today only once it has an entry.
+	private static double GoalRate(Habit habit, Dictionary<DateOnly, HabitEntry> byDate, DateOnly start, DateOnly today, int days)
 	{
-		int count = 0;
-		for (int i = 0; i < days; i++)
+		int counted = 0, met = 0;
+		for (var i = 0; i < days; i++)
 		{
-			if (dates.Contains(today.AddDays(-i)))
-				count++;
+			var date = today.AddDays(-i);
+			if (date < start)
+				break;
+
+			var entry = byDate.GetValueOrDefault(date);
+			if (date == today && entry is null)
+				continue;
+
+			counted++;
+			if (entry is not null && MeetsDayGoal(habit, entry))
+				met++;
 		}
-		return Math.Round((double)count / days * 100, 1);
+		return counted == 0 ? 0 : Math.Round((double)met / counted * 100, 1);
+	}
+
+	// Quantified: a value within the target (any value without a target). Binary "at most N days": the day is
+	// marked not done. Other Binary habits: the day is marked done.
+	private static bool MeetsDayGoal(Habit habit, HabitEntry entry)
+	{
+		var atMost = habit.GoalDirection == GoalDirection.AtMost;
+
+		if (habit.TrackingType == TrackingType.Quantified)
+		{
+			if (entry.ActualValue is not { } value)
+				return false;
+			return habit.TargetValue is not { } target || (atMost ? value <= target : value >= target);
+		}
+
+		return atMost && habit.WeeklyGoalDays.HasValue ? !entry.IsDone : entry.IsDone;
 	}
 
 	// Trims the labels, drops empty ones and removes duplicates that differ only in case.
@@ -364,7 +418,7 @@ public class HabitService : IHabitService
 	private static HabitResponse ToResponse(Habit h) => new(
 		h.Id, h.Name, h.Description, h.TrackingType,
 		h.TargetValue, h.TargetUnit, h.IsActive, h.CreatedAt,
-		h.GoalDirection, h.WeeklyGoalDays, h.UsesLabels);
+		h.GoalDirection, h.WeeklyGoalDays, h.UsesLabels, h.SortOrder);
 
 	private static HabitEntryResponse ToEntryResponse(HabitEntry e) => new(
 		e.Id, e.HabitId, e.CompletedAt, e.ActualValue, e.Notes, e.Labels, e.IsDone);

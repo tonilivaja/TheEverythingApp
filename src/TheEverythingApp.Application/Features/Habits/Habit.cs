@@ -15,6 +15,7 @@ public class Habit
 	public GoalDirection GoalDirection { get; set; } = GoalDirection.AtLeast;
 	public int? WeeklyGoalDays { get; set; }
 	public bool UsesLabels { get; set; }
+	public int SortOrder { get; set; }
 
 	public ICollection<HabitEntry> Entries { get; set; } = [];
 }

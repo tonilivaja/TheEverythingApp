@@ -1,0 +1,242 @@
+@page "/settings"
+@using System.ComponentModel.DataAnnotations
+@using System.Text.Json
+@using TheEverythingApp.Contracts.Features.Data
+@inject SettingsClient Settings
+@inject ISnackbar Snackbar
+
+<PageTitle>Settings</PageTitle>
+
+<PageHeader Title="Settings" Subtitle="Your password, and a backup of your data." />
+
+<MudPaper Outlined="true" Class="settings-section">
+	<div class="settings-section-text">
+		<MudText Typo="Typo.h6">Password</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">
+			Devices that are signed in stay signed in until their session ends, at most 60 days after they signed in.
+		</MudText>
+	</div>
+	<div class="settings-section-body">
+		<EditForm Model="_password" OnValidSubmit="ChangePasswordAsync">
+			<DataAnnotationsValidator />
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_password.Current" For="@(() => _password.Current)"
+				Label="Current password" InputType="InputType.Password" autocomplete="current-password" Class="mb-3" />
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_password.New" For="@(() => _password.New)"
+				Label="New password" HelperText="At least 6 characters" InputType="InputType.Password" autocomplete="new-password" Class="mb-3" />
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_password.Confirm" For="@(() => _password.Confirm)"
+				Label="Confirm new password" InputType="InputType.Password" autocomplete="new-password" Class="mb-3" />
+			@if (_passwordError is not null)
+			{
+				<MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_passwordError</MudAlert>
+			}
+			<MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="_passwordBusy">Change password</MudButton>
+		</EditForm>
+	</div>
+</MudPaper>
+
+<MudPaper Outlined="true" Class="settings-section">
+	<div class="settings-section-text">
+		<MudText Typo="Typo.h6">Export</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">
+			Downloads a JSON file with all habits and their entries in the chosen period. Keep it as a backup, or import it again.
+		</MudText>
+	</div>
+	<div class="settings-section-body">
+		<DateRangeSelect Range="_exportRange" Changed="StateHasChanged" />
+		@* "download": the browser saves the file, and Blazor does not handle the link as a page of the app. *@
+		<MudButton Href="@ExportHref" download="" Variant="Variant.Filled" Color="Color.Primary" Class="mt-4"
+			StartIcon="@Icons.Material.Rounded.Download" Disabled="!_exportRange.IsValid(LocalDate.Today)">Download</MudButton>
+	</div>
+</MudPaper>
+
+<MudPaper Outlined="true" Class="settings-section">
+	<div class="settings-section-text">
+		<MudText Typo="Typo.h6">Import</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">
+			Reads a file exported from this app. Habits are matched by name: a habit that does not exist yet is created as it is in the file,
+			and an existing habit keeps its settings. Everything is imported, or nothing.
+		</MudText>
+	</div>
+	<div class="settings-section-body">
+		<MudFileUpload T="IBrowserFile" FilesChanged="FileChangedAsync" Accept=".json,application/json">
+			<CustomContent>
+				<MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Rounded.UploadFile" OnClick="@context.OpenFilePickerAsync">
+					@(_file is null ? "Choose file" : "Choose another file")
+				</MudButton>
+			</CustomContent>
+			@* The file is described below the button, so MudBlazor's own file name chip is not shown. *@
+			<SelectedTemplate></SelectedTemplate>
+		</MudFileUpload>
+
+		@if (_fileError is not null)
+		{
+			<MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@_fileError</MudAlert>
+		}
+
+		@if (_file is not null)
+		{
+			<dl class="facts mt-4 mb-4">
+				<div><dt>File</dt><dd>@_fileName</dd></div>
+				<div><dt>Exported</dt><dd>@HabitText.Date(DateOnly.FromDateTime(_file.ExportedAt.ToLocalTime()))</dd></div>
+				<div><dt>Habits</dt><dd>@_file.Habits.Count</dd></div>
+				<div><dt>Entries</dt><dd>@FileEntries.Count()@EntryDates</dd></div>
+			</dl>
+
+			<DateRangeSelect Range="_importRange" Label="Import entries from" Changed="StateHasChanged" />
+			<MudText Typo="Typo.body2" Class="mt-2">@EntriesInRange of the file's entries are in this period.</MudText>
+			<MudSwitch T="bool" @bind-Value="_replaceExisting" Color="Color.Primary" Class="mt-2"
+				Label="Replace entries that already exist on the same date" />
+			<div>
+				<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" StartIcon="@Icons.Material.Rounded.Upload"
+					OnClick="ImportAsync" Disabled="_importBusy || !_importRange.IsValid(LocalDate.Today)">Import</MudButton>
+			</div>
+		}
+
+		@if (_importResult is { } result)
+		{
+			<MudAlert Severity="Severity.Success" Dense="true" Class="mt-4">
+				Imported. @Count(result.HabitsCreated, "new habit"), @Count(result.EntriesCreated, "new entry", "new entries"),
+				@Count(result.EntriesReplaced, "entry replaced", "entries replaced"), @Count(result.EntriesSkipped, "entry skipped", "entries skipped") because the date already had one.
+			</MudAlert>
+			@if (result.HabitsWithOtherType.Count > 0)
+			{
+				<MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+					Not imported: @string.Join(", ", result.HabitsWithOtherType). A habit with the same name exists, with another tracking type.
+				</MudAlert>
+			}
+		}
+	</div>
+</MudPaper>
+
+@code {
+	private const long MaxFileSize = 20_000_000;
+
+	private static readonly JsonSerializerOptions FileJsonOptions = new(JsonSerializerDefaults.Web);
+
+	private readonly PasswordForm _password = new();
+	private string? _passwordError;
+	private bool _passwordBusy;
+
+	private readonly DateRange _exportRange = new();
+
+	private DataExport? _file;
+	private string? _fileName;
+	private string? _fileError;
+	private readonly DateRange _importRange = new();
+	private bool _replaceExisting;
+	private bool _importBusy;
+	private ImportResult? _importResult;
+
+	private string ExportHref
+	{
+		get
+		{
+			var (from, to) = _exportRange.Resolve(LocalDate.Today);
+			return SettingsClient.ExportUrl(from, to);
+		}
+	}
+
+	private IEnumerable<ExportEntry> FileEntries => _file?.Habits.SelectMany(h => h.Entries) ?? [];
+
+	private string EntryDates =>
+		FileEntries.Any()
+			? $", {HabitText.Date(FileEntries.Min(e => e.Date))} – {HabitText.Date(FileEntries.Max(e => e.Date))}"
+			: "";
+
+	private int EntriesInRange
+	{
+		get
+		{
+			var (from, to) = _importRange.Resolve(LocalDate.Today);
+			return FileEntries.Count(e => (from is null || e.Date >= from) && (to is null || e.Date <= to));
+		}
+	}
+
+	private static string Count(int count, string one, string? many = null) =>
+		$"{count} {(count == 1 ? one : many ?? one + "s")}";
+
+	private async Task ChangePasswordAsync()
+	{
+		_passwordBusy = true;
+		_passwordError = null;
+		try
+		{
+			await Settings.ChangePasswordAsync(new ChangePasswordRequest(_password.Current, _password.New));
+			_password.Current = _password.New = _password.Confirm = string.Empty;
+			Snackbar.Add("Password changed.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			_passwordError = ex.Message;
+		}
+		finally
+		{
+			_passwordBusy = false;
+		}
+	}
+
+	private async Task FileChangedAsync(IBrowserFile? file)
+	{
+		_file = null;
+		_fileError = null;
+		_importResult = null;
+		if (file is null)
+			return;
+
+		try
+		{
+			await using var stream = file.OpenReadStream(MaxFileSize);
+			var data = await JsonSerializer.DeserializeAsync<DataExport>(stream, FileJsonOptions);
+			if (data?.Habits is null || data.Habits.Any(h => h.Entries is null))
+				_fileError = "This file is not an export of this app.";
+			else if (data.FormatVersion != DataExport.CurrentFormatVersion)
+				_fileError = "This file comes from another version of the app and cannot be imported.";
+			else
+				(_file, _fileName) = (data, file.Name);
+		}
+		catch (JsonException)
+		{
+			_fileError = "This file is not an export of this app.";
+		}
+		catch (IOException)
+		{
+			_fileError = $"The file cannot be read. It must not be larger than {MaxFileSize / 1_000_000} MB.";
+		}
+	}
+
+	private async Task ImportAsync()
+	{
+		if (_file is null)
+			return;
+
+		_importBusy = true;
+		_importResult = null;
+		try
+		{
+			var (from, to) = _importRange.Resolve(LocalDate.Today);
+			_importResult = await Settings.ImportAsync(new ImportRequest(_file, from, to, _replaceExisting));
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		finally
+		{
+			_importBusy = false;
+		}
+	}
+
+	// The rules repeat the ones on ChangePasswordRequest in Contracts (see the comment in Register.razor).
+	private class PasswordForm
+	{
+		[Required(ErrorMessage = "Enter your current password.")]
+		public string Current { get; set; } = string.Empty;
+
+		[Required(ErrorMessage = "Enter a new password.")]
+		[MinLength(6, ErrorMessage = "Password must be at least 6 characters long.")]
+		public string New { get; set; } = string.Empty;
+
+		[Compare(nameof(New), ErrorMessage = "The passwords do not match.")]
+		public string Confirm { get; set; } = string.Empty;
+	}
+}

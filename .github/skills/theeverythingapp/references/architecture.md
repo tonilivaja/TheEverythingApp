@@ -47,7 +47,7 @@ Contracts → (nothing)
 
 | Layer | Responsibility |
 |---|---|
-| `Contracts` | Request and response records sent over HTTP, with their validation annotations, and the enums they use (`TrackingType`, `GoalDirection`). `Contracts/Common/` has validation attributes the records share (`ItemMaxLengthAttribute`) |
+| `Contracts` | Request and response records sent over HTTP, with their validation annotations, and the enums they use (`TrackingType`, `GoalDirection`). `Contracts/Common/` has validation attributes the records share (`ItemMaxLengthAttribute`). `HabitWeek` has the weekly goal rules that the API and the client both use |
 | `Application` | Entities, internal records such as `LoginResult`, service interfaces, config models |
 | `Infrastructure` | Service implementations, EF Core DbContext, migrations, EF configs, JWT, BCrypt |
 | `WebAPI` | Controllers, Program.cs, middleware config, HTTP concern only. Serves the `Web` files |
@@ -101,12 +101,12 @@ Packages are restored from the company Artifactory proxy of nuget.org, configure
 
 - JWT, delivered in an httpOnly cookie named `jwt` — never in a response body and never in an `Authorization` header
 - The JwtBearer handler is still used for validation; `OnMessageReceived` in `Program.cs` sets the token from `Request.Cookies["jwt"]`. A token sent as `Authorization: Bearer ...` is ignored
-- Cookie options (set in `AuthController.SetJwtCookie`): `HttpOnly`, `Secure`, `SameSite=Strict`, expires after 1 day. The cookie lifetime is hard-coded and separate from `Jwt:ExpiryMinutes`; both are 24h today
+- Cookie options (set in `AuthController.SetJwtCookie`): `HttpOnly`, `Secure`, `SameSite=Strict`, expires after 60 days. The cookie lifetime is hard-coded and separate from `Jwt:ExpiryMinutes`; both are 60 days (86400 minutes) since 2026-12-22
 - HMAC-SHA256 signing
 - Token claims: `sub` (user ID), `unique_name` (username), `jti`
 - Configured via `Jwt` section in appsettings
 - All feature endpoints use `[Authorize]` attribute
-- Public auth endpoints: `/api/auth/register`, `/api/auth/login`. `/api/auth/me` and `/api/auth/logout` carry `[Authorize]` on the action
+- Public auth endpoints: `/api/auth/register`, `/api/auth/login`. `/api/auth/me`, `/api/auth/logout` and `/api/auth/change-password` carry `[Authorize]` on the action
 - Controllers read the current user ID from `User.FindFirstValue(ClaimTypes.NameIdentifier)` (the `sub` claim, mapped on the way in)
 
 ### Token flow
@@ -164,8 +164,13 @@ TheEverythingApp.Web/
 │       ├── EntryDialog.razor      # Log, edit or delete an entry
 │       ├── LabelsInput.razor      # Free-text labels with suggestions
 │       ├── StatTile.razor         # One stat on the details page
-│       ├── HabitActions.cs        # Delete confirmation shared by both pages
+│       ├── HabitActions.cs        # Delete confirmation; a tap on a day cell (month view and dashboard)
 │       └── HabitText.cs           # Display formats: target, amount, date, percent
+│   └── Settings/
+│       ├── SettingsClient.cs      # Password change, import; the export URL
+│       ├── SettingsPage.razor     # /settings: password, export, import
+│       ├── DateRange.cs           # Period presets (this month, last year, custom...) and their dates
+│       └── DateRangeSelect.razor  # The period select with From and To for Custom
 ├── Layout/
 │   ├── AppLogo.razor    # The logo: a check in a dark rounded square
 │   ├── AppTheme.cs      # MudBlazor theme: light and dark palette, font, typography

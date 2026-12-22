@@ -9,6 +9,7 @@ public interface IHabitService
 	Task<HabitResponse> CreateAsync(CreateHabitRequest request);
 	Task<HabitResponse?> UpdateAsync(int id, UpdateHabitRequest request);
 	Task<bool> DeleteAsync(int id);
+	Task ReorderAsync(IReadOnlyList<int> habitIds);
 
 	// Returns null when the habit does not exist. Throws InvalidOperationException when the date already has an entry.
 	Task<HabitEntryResponse?> LogEntryAsync(int habitId, LogEntryRequest request);

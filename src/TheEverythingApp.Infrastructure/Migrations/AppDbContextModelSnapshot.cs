@@ -79,6 +79,9 @@ namespace TheEverythingApp.Infrastructure.Migrations
                         .HasMaxLength(25)
                         .HasColumnType("character varying(25)");
 
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
                     b.Property<string>("TargetUnit")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");

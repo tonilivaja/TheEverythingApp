@@ -4,8 +4,11 @@
 
 1. **Habits** ✅ — done
 2. **Frontend (Blazor)** ✅ — done 2026-12-22 for the implemented features; see [Status](#status) below
-3. **Habits month view and visual theme** ✅ — done 2026-12-22; see [Habits month view](#habits-month-view) below. Next: deployment to Azure
-4. **Tests** — unit + integration test projects (tests/ folder, empty)
+3. **Habits month view and visual theme** ✅ — done 2026-12-22; see [Habits month view](#habits-month-view) below
+4. **Before go-live** ✅ — done 2026-12-22: 60-day session, password change, JSON export and import by period, week streaks and goal rates, filling in the week on the dashboard, habit order, a dot for entries with notes (see [features.md](./features.md))
+5. **Deployment to Azure** — next; see [Deployment to Azure](#deployment-to-azure) below
+6. **Tests** — unit + integration test projects (tests/ folder, empty)
+7. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
 
 ## Frontend (Blazor)
 
@@ -58,7 +61,7 @@ On 2026-12-01 the owner decided to build the frontend with Blazor and removed th
 
 Everything the removed React client had is built, plus what the API supported but React did not (see [features.md](./features.md#frontend)). Still open:
 
-- The page title in the top bar. The top bar shows the app name
+- Nothing. The page title in the top bar is done: the top bar shows breadcrumbs for the current page
 
 ## Habits month view
 
@@ -92,6 +95,29 @@ Average and total are enough for now; no "number of days reaching a daily goal" 
 - Finished weeks are green or red. A habit without a goal shows the summary without a color
 - The page has ‹ › buttons for the previous and next month. The month is one table with a summary row after each week, so the habit names stay visible while scrolling. On the iPhone the table scrolls sideways with the day column fixed; the owner has 5 to 10 habits
 - The current Habits list page stays for creating, editing and deleting habits and for the streak statistics, unless the owner decides otherwise when the month page exists
+
+## Deployment to Azure
+
+Agreed with the owner on 2026-12-22. The hosting decisions are in [Frontend (Blazor)](#frontend-blazor) and [Decisions Made](#decisions-made).
+
+1. Prepare the app for the internet:
+   - Close registration: allow `POST /api/auth/register` only while no user exists (auth change: needs approval when it is built)
+   - Forwarded headers: Container Apps ends HTTPS before the app, so the app must accept `X-Forwarded-Proto`, or the HTTPS redirect and the `Secure` cookie can fail
+   - The JWT signing key and the connection string come from Azure secrets, never from `appsettings`
+   - A global exception handler (also under [Infrastructure Planned](#infrastructure-planned))
+   - Squash the migrations into one new `InitialCreate` before the first deployment, and recreate the local database (owner's decision 2026-12-22: there is no live database yet, so the history protects nothing). After go-live every schema change is a new migration again
+2. A `Dockerfile` for the WebAPI (it includes the Blazor files), tested locally
+3. Azure resources: resource group, Container Apps environment and Container App (scale to zero), image registry, PostgreSQL. Open decisions for the owner: the subscription, the database (recommended: Azure Database for PostgreSQL Flexible Server, Burstable B1ms), the registry (Azure Container Registry Basic or GitHub Container Registry), the region
+4. Migrations run as a step of each deployment
+5. GitHub Actions: build the image, push it, deploy (changes to `.github/workflows/` need approval)
+
+## Ideas for the next slice
+
+Recorded 2026-12-22; the owner chose to do them after the items above.
+
+- **Charts** (MudBlazor has charts built in, so no new package): a line chart of the values over time for Quantified habits (weight, calories, steps), and a strip of week results (on track, missed, open) per habit
+- **New feature domains** from the list below. Body Log is the smallest and fits the calorie and steps habits. Supplements overlaps with a Binary habit with labels (the owner tracks supplements that way); decide whether it is still needed and how it would differ
+- **Notes on done or not done habits**: a tap on such a cell in the month view or on the dashboard changes it at once, so notes for these habits can only be added with Log entry on the Habits page, and are read on the details page
 
 ## Planned Feature Domains
 

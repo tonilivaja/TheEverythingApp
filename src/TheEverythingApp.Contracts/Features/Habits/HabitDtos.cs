@@ -94,7 +94,14 @@ public record HabitResponse(
 	DateTime CreatedAt,
 	GoalDirection GoalDirection,
 	int? WeeklyGoalDays,
-	bool UsesLabels);
+	bool UsesLabels,
+	// The position in lists and in the month view, 0 first. Set with PUT /api/habits/order.
+	int SortOrder);
+
+// All habit ids in the new order. Habits that are not in the list keep their order, after the listed ones.
+public record ReorderHabitsRequest(
+	[Required]
+	List<int> HabitIds);
 
 public record HabitEntryResponse(
 	int Id,
@@ -105,15 +112,24 @@ public record HabitEntryResponse(
 	IReadOnlyList<string> Labels,
 	bool IsDone);
 
-// Only done entries count for the totals, streaks and rates.
+// Weeks are judged with HabitWeek.Evaluate, the same rules as the summary rows of the month view.
+// A habit without a goal has 0 in all week fields.
 public record HabitStatsResponse(
 	int HabitId,
 	string HabitName,
+	// Done entries (Binary) or entries (Quantified), all time.
 	int TotalCompletions,
-	int CurrentStreak,
-	int LongestStreak,
-	double CompletionRateLast7Days,
-	double CompletionRateLast30Days,
+	// Weeks on track in a row, up to the last finished week; the current week counts once it is on track.
+	int CurrentWeekStreak,
+	int LongestWeekStreak,
+	// Of the last finished weeks since the habit started (at most 12): how many were on track, and how many were counted.
+	int RecentWeeksOnTrack,
+	int RecentWeeks,
+	// Share of days, 0 to 100, that met the day's part of the goal: a value within the target (Quantified),
+	// done (Binary "at least" or without a goal), or marked not done (Binary "at most"). Counts only days since
+	// the habit started; today counts once it has an entry.
+	double GoalRateLast7Days,
+	double GoalRateLast30Days,
 	bool CompletedToday,
 	// The entry for "today" (done or not done), or null; the client needs its id to change or undo it.
 	HabitEntryResponse? TodayEntry);

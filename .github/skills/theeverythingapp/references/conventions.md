@@ -19,7 +19,7 @@
 ## DTOs
 
 - C# `record` types — one file per feature named `{Feature}Dtos.cs`, in `Contracts/Features/{Feature}/` (namespace `TheEverythingApp.Contracts.Features.{Feature}`)
-- Only types sent over HTTP go into `Contracts`, together with the enums they use. Records passed only between layers (such as `LoginResult`) stay in `Application/Features/{Feature}/`
+- Only types sent over HTTP go into `Contracts`, together with the enums they use. Records passed only between layers (such as `LoginResult`) stay in `Application/Features/{Feature}/`. The exception is a rule that the API and the client must apply the same way: it goes into `Contracts` as plain code without dependencies, so both use one implementation. `HabitWeek` (the weekly goal rules: the API's week streaks and the month view's summary rows) is the only one
 - `Contracts` has no NuGet packages and no reference to another project
 - Separate records for each direction and operation: `CreateXRequest`, `UpdateXRequest`, `XResponse`, `XStatsResponse`, etc.
 - Data annotations on request records for validation (`[Required]`, `[MinLength]`, `[MaxLength]`)

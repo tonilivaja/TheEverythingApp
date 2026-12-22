@@ -38,13 +38,23 @@ else
 	</dl>
 
 	<MudGrid Spacing="3" Class="mb-6">
-		<StatTile Label="Done today" Value="@(_stats.CompletedToday ? "Yes" : "No")" />
-		<StatTile Label="Current streak" Value="@_stats.CurrentStreak.ToString()" />
-		<StatTile Label="Longest streak" Value="@_stats.LongestStreak.ToString()" />
-		<StatTile Label="Total" Value="@_stats.TotalCompletions.ToString()" />
-		<StatTile Label="Last 7 days" Value="@HabitText.Percent(_stats.CompletionRateLast7Days)" />
-		<StatTile Label="Last 30 days" Value="@HabitText.Percent(_stats.CompletionRateLast30Days)" />
+		@if (MonthGrid.HasGoal(_habit))
+		{
+			<StatTile Label="Week streak" Value="@Weeks(_stats.CurrentWeekStreak)" />
+			<StatTile Label="Best week streak" Value="@Weeks(_stats.LongestWeekStreak)" />
+			<StatTile Label="Weeks on track" Value="@(_stats.RecentWeeks == 0 ? "–" : $"{_stats.RecentWeeksOnTrack} of {_stats.RecentWeeks}")" />
+		}
+		<StatTile Label="@(_habit.TrackingType == TrackingType.Quantified ? "Days with a value" : "Days done")" Value="@_stats.TotalCompletions.ToString()" />
+		<StatTile Label="Goal met, 7 days" Value="@HabitText.Percent(_stats.GoalRateLast7Days)" />
+		<StatTile Label="Goal met, 30 days" Value="@HabitText.Percent(_stats.GoalRateLast30Days)" />
 	</MudGrid>
+	<MudText Typo="Typo.caption" Class="d-block mb-6 mud-text-secondary" Style="margin-top: -12px">
+		@if (MonthGrid.HasGoal(_habit))
+		{
+			<text>A week is on track by the same rules as the summary rows of the month view. Weeks on track: the last finished weeks, at most 12. </text>
+		}
+		Goal met: the share of days that met the goal, counted from the day the habit was created; today counts once it is filled in.
+	</MudText>
 
 	<div class="section-header">
 		<MudText Typo="Typo.h6">History</MudText>
@@ -114,6 +124,8 @@ else
 @code {
 	[Parameter]
 	public int Id { get; set; }
+
+	private static string Weeks(int count) => count == 1 ? "1 week" : $"{count} weeks";
 
 	private HabitResponse? _habit;
 	private HabitStatsResponse? _stats;

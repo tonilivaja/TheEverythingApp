@@ -104,5 +104,5 @@ dotnet test
 | DB user | `appuser` |
 | DB password | `devpassword123` |
 | JWT issuer/audience | `TheEverythingApp` |
-| JWT expiry | 1440 minutes (24h) |
+| JWT expiry | 86400 minutes (60 days); the cookie also expires after 60 days |
 | API URLs | `https://localhost:7126`, `http://localhost:5193` |

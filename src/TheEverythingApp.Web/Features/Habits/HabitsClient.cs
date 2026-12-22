@@ -38,6 +38,10 @@ public class HabitsClient
 		return (await response.Content.ReadFromJsonAsync<HabitResponse>())!;
 	}
 
+	// All habit ids in the new order.
+	public Task ReorderAsync(List<int> habitIds) =>
+		SendAsync(() => _http.PutAsJsonAsync("api/habits/order", new ReorderHabitsRequest(habitIds)));
+
 	public Task DeleteAsync(int id) => SendAsync(() => _http.DeleteAsync($"api/habits/{id}"));
 
 	public async Task<HabitEntryResponse> LogEntryAsync(int habitId, LogEntryRequest request)

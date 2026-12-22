@@ -8,6 +8,8 @@
 <PageHeader Title="Habits" Subtitle="@($"Today is {HabitText.Date(LocalDate.Today)}")">
 	<Actions>
 		<MudSwitch T="bool" Value="_showInactive" ValueChanged="ShowInactiveChangedAsync" Label="Show inactive" Color="Color.Primary" />
+		<MudButton StartIcon="@(_reordering ? Icons.Material.Rounded.Check : Icons.Material.Rounded.SwapVert)" Variant="Variant.Outlined"
+			OnClick="() => _reordering = !_reordering" Disabled="_items is not { Count: > 1 }">@(_reordering ? "Done" : "Reorder")</MudButton>
 		@* Hidden on phones, where the header has no room for it; the drawer has the same link. *@
 		<MudButton StartIcon="@Icons.Material.Rounded.CalendarMonth" Variant="Variant.Outlined" Href="habits/month" Class="d-none d-sm-flex">Month view</MudButton>
 		<MudButton StartIcon="@Icons.Material.Rounded.Add" Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">New habit</MudButton>
@@ -41,14 +43,16 @@ else
 			<div class="habit-check">Today</div>
 			<div class="habit-main">Habit</div>
 			<div class="habit-stats">
-				<div class="habit-stat">Streak</div>
+				<div class="habit-stat">Week streak</div>
 				<div class="habit-stat">7 days</div>
 				<div class="habit-stat">30 days</div>
 			</div>
 			<div class="habit-menu"></div>
 		</div>
-		@foreach (var item in _items)
+		@for (var index = 0; index < _items.Count; index++)
 		{
+			var position = index;
+			var item = _items[index];
 			var habit = item.Habit;
 			var stats = item.Stats;
 			<div class="habit-row @(habit.IsActive ? null : "inactive")">
@@ -75,20 +79,38 @@ else
 				</div>
 				<div class="habit-stats">
 					<div class="habit-stat">
-						<span class="habit-stat-label">Streak</span>
-						<span class="habit-stat-value">@stats.CurrentStreak</span>
-						<span class="habit-stat-note">best @stats.LongestStreak</span>
+						<span class="habit-stat-label">Week streak</span>
+						@if (MonthGrid.HasGoal(habit))
+						{
+							<span class="habit-stat-value">@stats.CurrentWeekStreak</span>
+							<span class="habit-stat-note">best @stats.LongestWeekStreak</span>
+						}
+						else
+						{
+							<span class="habit-stat-value mud-text-secondary" title="The habit has no goal">–</span>
+						}
 					</div>
 					<div class="habit-stat">
 						<span class="habit-stat-label">7 days</span>
-						<span class="habit-stat-value">@HabitText.Percent(stats.CompletionRateLast7Days)</span>
+						<span class="habit-stat-value">@HabitText.Percent(stats.GoalRateLast7Days)</span>
 					</div>
 					<div class="habit-stat">
 						<span class="habit-stat-label">30 days</span>
-						<span class="habit-stat-value">@HabitText.Percent(stats.CompletionRateLast30Days)</span>
+						<span class="habit-stat-value">@HabitText.Percent(stats.GoalRateLast30Days)</span>
 					</div>
 				</div>
 				<div class="habit-menu">
+					@if (_reordering)
+					{
+						<div class="d-flex">
+							<MudIconButton Icon="@Icons.Material.Rounded.ArrowUpward" Size="Size.Small" OnClick="() => MoveAsync(position, -1)"
+								Disabled="!CanMove(position, -1)" aria-label="@($"Move up: {habit.Name}")" />
+							<MudIconButton Icon="@Icons.Material.Rounded.ArrowDownward" Size="Size.Small" OnClick="() => MoveAsync(position, 1)"
+								Disabled="!CanMove(position, 1)" aria-label="@($"Move down: {habit.Name}")" />
+						</div>
+					}
+					else
+					{
 					<MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
 						aria-label="@($"Actions: {habit.Name}")">
 						<MudMenuItem Icon="@Icons.Material.Rounded.EventAvailable" OnClick="() => LogEntryAsync(habit)" Disabled="!habit.IsActive">Log entry</MudMenuItem>
@@ -96,12 +118,13 @@ else
 						<MudMenuItem Icon="@Icons.Material.Rounded.Edit" OnClick="() => EditAsync(habit)">Edit</MudMenuItem>
 						<MudMenuItem Icon="@Icons.Material.Rounded.Delete" OnClick="() => DeleteAsync(habit)">Delete</MudMenuItem>
 					</MudMenu>
+					}
 				</div>
 			</div>
 		}
 	</MudPaper>
 	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
-		Streak: days in a row with an entry, up to today or yesterday. 7 days and 30 days: the share of days with an entry.
+		Week streak: weeks in a row on track, as in the month view; the current week counts once its goal is reached. 7 days and 30 days: the share of days that met the goal (for "at most" habits, days marked ✗), counted from the day the habit was created; today counts once it is filled in. The order of the list is also the order of the month view and the dashboard.
 	</MudText>
 }
 
@@ -110,6 +133,8 @@ else
 	private string? _loadError;
 	private bool _showInactive;
 	private int? _busyHabitId;
+	private bool _reordering;
+	private bool _savingOrder;
 
 	private record HabitItem(HabitResponse Habit, HabitStatsResponse Stats);
 
@@ -125,7 +150,7 @@ else
 			var habits = await habitsTask;
 			var stats = (await statsTask).ToDictionary(s => s.HabitId);
 
-			// Inactive habits after the active ones; both lists are sorted by name by the API.
+			// Inactive habits after the active ones; the API returns the habits in the chosen order.
 			_items = habits
 				.Where(h => stats.ContainsKey(h.Id))
 				.OrderBy(h => !h.IsActive)
@@ -136,6 +161,37 @@ else
 		{
 			_items = null;
 			_loadError = ex.Message;
+		}
+	}
+
+	// A habit moves only among the active or among the inactive habits, which are listed after the active ones.
+	private bool CanMove(int index, int offset)
+	{
+		var target = index + offset;
+		return !_savingOrder && _items is not null && target >= 0 && target < _items.Count
+			&& _items[target].Habit.IsActive == _items[index].Habit.IsActive;
+	}
+
+	private async Task MoveAsync(int index, int offset)
+	{
+		if (!CanMove(index, offset))
+			return;
+
+		var target = index + offset;
+		(_items![index], _items[target]) = (_items[target], _items[index]);
+		_savingOrder = true;
+		try
+		{
+			await Habits.ReorderAsync(_items.Select(i => i.Habit.Id).ToList());
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+			await LoadAsync();
+		}
+		finally
+		{
+			_savingOrder = false;
 		}
 	}
 

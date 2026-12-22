@@ -58,6 +58,24 @@ public class AuthController : ControllerBase
 		return user is null ? Unauthorized() : Ok(user);
 	}
 
+	// Sessions that are already signed in stay valid until their token expires.
+	[Authorize]
+	[HttpPost("change-password")]
+	public async Task<IActionResult> ChangePassword(ChangePasswordRequest request)
+	{
+		var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+		if (!int.TryParse(userIdClaim, out var userId))
+			return Unauthorized();
+
+		var changed = await _authService.ChangePasswordAsync(userId, request);
+		return changed switch
+		{
+			null => Unauthorized(),
+			false => BadRequest(new { message = "The current password is wrong." }),
+			true => NoContent()
+		};
+	}
+
 	[Authorize]
 	[HttpPost("logout")]
 	public IActionResult Logout()
@@ -75,7 +93,8 @@ public class AuthController : ControllerBase
 			HttpOnly = true,
 			Secure = true,
 			SameSite = SameSiteMode.Strict,
-			Expires = DateTimeOffset.UtcNow.AddDays(1)
+			// The same lifetime as the token (Jwt:ExpiryMinutes, 60 days).
+			Expires = DateTimeOffset.UtcNow.AddDays(60)
 		});
 	}
 }

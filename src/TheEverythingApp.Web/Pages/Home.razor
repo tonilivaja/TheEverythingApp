@@ -1,5 +1,7 @@
 @page "/"
 @inject HabitsClient Habits
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
 
 <PageTitle>Dashboard</PageTitle>
 
@@ -40,23 +42,23 @@ else
 			<div class="kpi-note">@(_redThisWeek == 0 ? "No goal missed" : $"{_redThisWeek} goal{(_redThisWeek == 1 ? "" : "s")} missed")</div>
 		</div>
 		<div class="kpi">
-			<div class="kpi-label">Completion, last 7 days</div>
+			<div class="kpi-label">Goal met, last 7 days</div>
 			<div class="kpi-value">@HabitText.Percent(_averageRate7)</div>
-			<div class="kpi-note">Average of all habits</div>
+			<div class="kpi-note">Share of days, average of all habits</div>
 		</div>
 		<div class="kpi">
-			<div class="kpi-label">Best current streak</div>
-			<div class="kpi-value">@(_bestStreak?.CurrentStreak ?? 0)<span class="kpi-of"> days</span></div>
-			<div class="kpi-note">@(_bestStreak is { CurrentStreak: > 0 } best ? best.HabitName : "No streak yet")</div>
+			<div class="kpi-label">Best week streak</div>
+			<div class="kpi-value">@(_bestStreak?.CurrentWeekStreak ?? 0)<span class="kpi-of">@((_bestStreak?.CurrentWeekStreak ?? 0) == 1 ? " week" : " weeks")</span></div>
+			<div class="kpi-note">@(_bestStreak is { CurrentWeekStreak: > 0 } best ? best.HabitName : "No streak yet")</div>
 		</div>
 	</div>
 
 	<div class="section-header mt-8">
 		<div>
 			<MudText Typo="Typo.h6">This week</MudText>
-			<MudText Typo="Typo.body2" Class="mud-text-secondary">@WeekRange</MudText>
+			<MudText Typo="Typo.body2" Class="mud-text-secondary">@WeekRange · tap a day to fill it in</MudText>
 		</div>
-		<MudButton Href="habits/month" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@Icons.Material.Rounded.ArrowForward">Fill in</MudButton>
+		<MudButton Href="habits/month" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@Icons.Material.Rounded.ArrowForward">Month view</MudButton>
 	</div>
 
 	<div class="data-table-wrap">
@@ -84,7 +86,8 @@ else
 						@for (var i = 0; i < 7; i++)
 						{
 							var day = _weekStart.AddDays(i);
-							<td class="@(day == _today ? "is-today" : null)">@DayMark(habit, day)</td>
+							var entry = _entries.GetValueOrDefault((habit.Id, day));
+							<td class="@DayClass(habit, day, entry)" title="@entry?.Notes" @onclick="() => DayClickedAsync(habit, day, entry)">@DayMark(habit, day)</td>
 						}
 						<td class="text-right">
 							@if (!string.IsNullOrEmpty(summary.Text))
@@ -111,6 +114,8 @@ else
 	private int _redThisWeek;
 	private double _averageRate7;
 	private HabitStatsResponse? _bestStreak;
+	private int? _busyHabitId;
+	private DateOnly? _busyDate;
 
 	private string WeekRange => $"{HabitText.Date(_weekStart)} – {HabitText.Date(_weekStart.AddDays(6))}";
 
@@ -133,8 +138,8 @@ else
 
 			_entries = entries.ToDictionary(e => (e.HabitId, e.CompletedAt));
 			_loggedToday = stats.Count(s => s.TodayEntry is not null);
-			_averageRate7 = stats.Count == 0 ? 0 : Math.Round(stats.Average(s => s.CompletionRateLast7Days), 1);
-			_bestStreak = stats.MaxBy(s => s.CurrentStreak);
+			_averageRate7 = stats.Count == 0 ? 0 : Math.Round(stats.Average(s => s.GoalRateLast7Days), 1);
+			_bestStreak = stats.MaxBy(s => s.CurrentWeekStreak);
 
 			var summaries = habits.Select(h => MonthGrid.Summarize(h, WeekEntries(h), _weekStart, _today)).ToList();
 			_withGoal = habits.Count(h => h.WeeklyGoalDays.HasValue || h.TargetValue.HasValue);
@@ -146,6 +151,45 @@ else
 		{
 			_loadError = ex.Message;
 		}
+	}
+
+	private string DayClass(HabitResponse habit, DateOnly day, HabitEntryResponse? entry) =>
+		string.Join(" ", new[]
+		{
+			"day-cell",
+			day == _today ? "is-today" : null,
+			day <= _today ? "editable" : null,
+			string.IsNullOrEmpty(entry?.Notes) ? null : "has-note",
+			_busyHabitId == habit.Id && _busyDate == day ? "busy" : null
+		}.OfType<string>());
+
+	// The same as a tap in the month view: ✓ → ✗ → empty for done or not done habits, the entry dialog for the others.
+	private async Task DayClickedAsync(HabitResponse habit, DateOnly day, HabitEntryResponse? entry)
+	{
+		if (day > _today || _busyHabitId is not null)
+			return;
+
+		_busyHabitId = habit.Id;
+		_busyDate = day;
+		var changed = false;
+		try
+		{
+			changed = await HabitActions.EditDayAsync(Habits, Dialogs, habit, day, entry);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+			changed = true;
+		}
+		finally
+		{
+			_busyHabitId = null;
+			_busyDate = null;
+		}
+
+		// The numbers at the top depend on the entries as well, so everything is loaded again.
+		if (changed)
+			await LoadAsync();
 	}
 
 	private List<HabitEntryResponse> WeekEntries(HabitResponse habit) =>

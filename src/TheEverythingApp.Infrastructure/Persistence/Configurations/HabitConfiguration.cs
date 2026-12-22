@@ -35,6 +35,10 @@ public class HabitConfiguration : IEntityTypeConfiguration<Habit>
 		builder.Property(h => h.CreatedAt)
 			.IsRequired();
 
+		// Existing rows get 0, so they keep the order by name (the second sort key).
+		builder.Property(h => h.SortOrder)
+			.IsRequired();
+
 		builder.Property(h => h.GoalDirection)
 			.IsRequired()
 			.HasMaxLength(10)

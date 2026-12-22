@@ -47,6 +47,13 @@ public class HabitsController : ControllerBase
 		return habit is null ? NotFound() : Ok(habit);
 	}
 
+	[HttpPut("order")]
+	public async Task<IActionResult> Reorder(ReorderHabitsRequest request)
+	{
+		await _habitService.ReorderAsync(request.HabitIds);
+		return NoContent();
+	}
+
 	[HttpDelete("{id:int}")]
 	public async Task<IActionResult> Delete(int id)
 	{

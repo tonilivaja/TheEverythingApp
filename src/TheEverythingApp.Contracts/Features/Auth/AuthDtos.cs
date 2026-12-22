@@ -11,5 +11,13 @@ public record RegisterRequest(
 	string Password);
 
 public record LoginRequest(string Username, string Password);
+
+public record ChangePasswordRequest(
+	[Required(ErrorMessage = "Enter your current password.")]
+	string CurrentPassword,
+	[Required(ErrorMessage = "Enter a new password.")]
+	[MinLength(6, ErrorMessage = "Password must be at least 6 characters long.")]
+	string NewPassword);
+
 public record AuthResponse(string Username);
 public record UserResponse(int Id, string Username);
