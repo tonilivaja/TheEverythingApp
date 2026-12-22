@@ -1,6 +1,20 @@
 <Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
 	<Found Context="routeData">
-		<RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+		<AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+			<Authorizing>
+				<MudProgressCircular Indeterminate="true" Class="d-block mx-auto mt-8" />
+			</Authorizing>
+			<NotAuthorized>
+				@if (context.User.Identity?.IsAuthenticated != true)
+				{
+					<RedirectToLogin />
+				}
+				else
+				{
+					<MudText>You do not have access to this page.</MudText>
+				}
+			</NotAuthorized>
+		</AuthorizeRouteView>
 		<FocusOnNavigate RouteData="@routeData" Selector="h1" />
 	</Found>
 </Router>

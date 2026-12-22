@@ -1,0 +1,71 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@using System.ComponentModel.DataAnnotations
+@inject CookieAuthenticationStateProvider Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in</PageTitle>
+
+<MudPaper Class="pa-6 mx-auto mt-4" MaxWidth="400px">
+	<MudText Typo="Typo.h5" GutterBottom="true">Sign in</MudText>
+
+	<EditForm Model="_model" OnValidSubmit="SubmitAsync">
+		<DataAnnotationsValidator />
+
+		<MudTextField @bind-Value="_model.Username" For="@(() => _model.Username)" Label="Username"
+			AutoFocus="true" autocomplete="username" Class="mb-3" />
+		<MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Password"
+			InputType="InputType.Password" autocomplete="current-password" Class="mb-3" />
+
+		@if (_error is not null)
+		{
+			<MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_error</MudAlert>
+		}
+
+		<MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+			FullWidth="true" Disabled="_busy">Sign in</MudButton>
+	</EditForm>
+
+	<MudText Class="mt-4">
+		No account yet? <MudLink Href="@RegisterHref">Register</MudLink>
+	</MudText>
+</MudPaper>
+
+@code {
+	[CascadingParameter]
+	private Task<AuthenticationState> AuthState { get; set; } = null!;
+
+	[SupplyParameterFromQuery]
+	private string? ReturnUrl { get; set; }
+
+	private readonly LoginForm _model = new();
+	private string? _error;
+	private bool _busy;
+
+	private string RegisterHref => string.IsNullOrEmpty(ReturnUrl) ? "register" : $"register?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+	protected override async Task OnInitializedAsync()
+	{
+		if ((await AuthState).User.Identity?.IsAuthenticated == true)
+			Navigation.NavigateTo(AuthRedirect.SafeReturnUrl(ReturnUrl), replace: true);
+	}
+
+	private async Task SubmitAsync()
+	{
+		_busy = true;
+		_error = await Auth.LoginAsync(new LoginRequest(_model.Username, _model.Password));
+		_busy = false;
+
+		if (_error is null)
+			Navigation.NavigateTo(AuthRedirect.SafeReturnUrl(ReturnUrl), replace: true);
+	}
+
+	private class LoginForm
+	{
+		[Required]
+		public string Username { get; set; } = string.Empty;
+
+		[Required]
+		public string Password { get; set; } = string.Empty;
+	}
+}

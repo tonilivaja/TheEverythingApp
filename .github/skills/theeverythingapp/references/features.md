@@ -31,14 +31,20 @@ Single-user authentication. No refresh tokens (personal app — 1440 min expiry)
 
 ## Frontend
 
-`TheEverythingApp.Web`, served by the API at `/`. It has only the app shell so far:
+`TheEverythingApp.Web`, served by the API at `/`. It has the app shell and the auth pages; there are no feature pages yet, so the habits endpoints are still used from the Scalar UI.
 
-- An app bar with the app name
+- **App bar**: the app name; when signed in, also a menu button for the navigation drawer, the username, and a sign-out button
+- **Navigation drawer** (only when signed in): Home. `DrawerVariant.Responsive`: always shown on wide screens, an overlay on narrow screens
 - `/`: a placeholder home page
+- `/login`: username and password. Bad credentials show "Invalid username or password." Any other failure shows the HTTP status code
+- `/register`: username (3 to 15 characters), password (at least 6), and confirm password. After registering, the app logs in automatically. `409` shows "The username '...' is already taken."
 - A "Not found" page for any route that does not exist
+- **Session**: on start, the app calls `GET /api/auth/me` once. Every page except login, register and not found requires a signed-in user; opening one without a session redirects to `/login?returnUrl=...`, and after login the app returns to that page. Opening `/login` or `/register` while signed in goes to the return page or `/`
+- **Sign out**: calls `POST /api/auth/logout` and goes to `/login`
+- **Expired session**: when any API call outside `api/auth/` returns `401`, the app marks the user as signed out and redirects to `/login`
 - Installable as a PWA (manifest, icons, a service worker that caches the app files in the published build)
 
-There are no login or feature pages yet, so the endpoints below are still used from the Scalar UI. The pages to build are listed in [roadmap.md](./roadmap.md#what-the-frontend-has-to-cover).
+Implementation: `CookieAuthenticationStateProvider` and `SessionExpiredHandler` in `Web/Features/Auth/`; see [architecture.md](./architecture.md#frontend-authentication). The pages to build are listed in [roadmap.md](./roadmap.md#what-the-frontend-has-to-cover).
 
 ---
 

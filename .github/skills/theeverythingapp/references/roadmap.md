@@ -3,7 +3,7 @@
 ## Priority Order (as discussed)
 
 1. **Habits** ✅ — done
-2. **Frontend (Blazor)** — in progress. The project and the app shell exist; see [Status](#status) below
+2. **Frontend (Blazor)** — in progress. The project, the app shell and the auth pages exist; see [Status](#status) below
 3. **Tests** — unit + integration test projects (tests/ folder, empty)
 
 ## Frontend (Blazor)
@@ -16,7 +16,7 @@ On 2026-12-01 the owner decided to build the frontend with Blazor and removed th
 |---|---|
 | `TheEverythingApp.Contracts` with the DTOs | Done 2026-12-07 |
 | `TheEverythingApp.Web` project: PWA files, MudBlazor, an app bar layout and a placeholder home page, served by the WebAPI | Done 2026-12-21 |
-| Auth: login and register pages, session restore through `GET /api/auth/me`, redirect to login, sign out, navigation drawer | Not started |
+| Auth: login and register pages, session restore through `GET /api/auth/me`, redirect to login, sign out, navigation drawer | Done 2026-12-22 |
 | Habits page | Not started |
 | Remove the CORS policy and `Cors:AllowedOrigin` | Not started; needs the owner's approval |
 
@@ -51,15 +51,13 @@ On 2026-12-01 the owner decided to build the frontend with Blazor and removed th
 - The CORS policy and `Cors:AllowedOrigin` are no longer needed (they still point at `http://localhost:5173`). Removing them is an auth/CORS change and needs the owner's approval
 - Done: local dev runs only the API on the `https` launch profile; it serves the UI and the API on `https://localhost:7126`
 - An installed iPhone PWA has its own cookie storage, separate from Safari, so the user logs in once inside the installed app
-- Done: the packages `Microsoft.AspNetCore.Components.WebAssembly`, `Microsoft.AspNetCore.Components.WebAssembly.Server` and `MudBlazor` were added with the owner's approval (2026-12-21). Further packages, such as `Microsoft.AspNetCore.Components.Authorization` for the auth step, need approval as well
+- Done: the packages `Microsoft.AspNetCore.Components.WebAssembly`, `Microsoft.AspNetCore.Components.WebAssembly.Server` and `MudBlazor` were added with the owner's approval (2026-12-21). `Microsoft.AspNetCore.Components.Authorization` followed for the auth step (2026-12-22). Further packages need approval as well
 
 ### What the frontend has to cover
 
 The removed React client had these, and the Blazor frontend should have them as well:
 
-- Login, register (with a confirm-password field, automatic login after registering, and an "already taken" message on `409`), sign out
-- Restoring the session on load through `GET /api/auth/me`, and redirecting to the login page when there is no session
-- An app shell with a top bar (page title, username, sign out) and a navigation drawer
+- The page title in the top bar. The top bar shows the app name; the rest of the app shell, login, register, sign out and session restore are done (see [features.md](./features.md#frontend))
 - Habits page: list of active habits with a done-today toggle, a create dialog (target value and unit appear for Quantified habits), and a stats panel with totals, streaks and completion rates. All dates are the user's local date
 
 Not built in the React client either, but supported by the API: editing and deleting a habit, showing inactive habits, entry history, and entering `ActualValue` and notes when logging an entry.

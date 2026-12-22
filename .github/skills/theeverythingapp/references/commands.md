@@ -26,7 +26,7 @@ This also serves the Blazor frontend at `https://localhost:7126/`. The Web proje
 
 ### Debug the frontend
 
-The WebAPI is set up for client debugging (`UseWebAssemblyDebugging()` and `inspectUri` in its launch profiles). Both launch profiles have `launchBrowser: true`, so Visual Studio and `dotnet run` open the app in the browser at the profile's first URL. In Visual Studio, start the WebAPI project with the `https` profile and set breakpoints in the `.razor` and `.cs` files of `TheEverythingApp.Web`. In the browser, `Shift+Alt+D` on the app page shows how to attach the browser's debugger.
+The WebAPI is set up for client debugging (`UseWebAssemblyDebugging()` and `inspectUri` in its launch profiles). Both launch profiles have `launchBrowser: true`, so Visual Studio opens the app in the browser at the profile's first URL. `dotnet run` ignores this setting and opens no browser. In Visual Studio, start the WebAPI project with the `https` profile and set breakpoints in the `.razor` and `.cs` files of `TheEverythingApp.Web`. In the browser, `Shift+Alt+D` on the app page shows how to attach the browser's debugger.
 
 ### Publish
 

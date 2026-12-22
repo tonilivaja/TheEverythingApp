@@ -86,6 +86,7 @@ Packages are restored from the company Artifactory proxy of nuget.org, configure
 - `Microsoft.AspNetCore.Components.WebAssembly.Server` 10.0.12 (only for `UseWebAssemblyDebugging`)
 
 ### Web
+- `Microsoft.AspNetCore.Components.Authorization` 10.0.12
 - `Microsoft.AspNetCore.Components.WebAssembly` 10.0.12
 - `MudBlazor` 9.16.0
 
@@ -139,11 +140,19 @@ In Development, `UseWebAssemblyDebugging()` (from `Microsoft.AspNetCore.Componen
 
 ```
 TheEverythingApp.Web/
-├── Program.cs           # Root components, HttpClient, AddMudServices()
-├── App.razor            # Router; unknown routes show Pages/NotFound.razor
-├── _Imports.razor
+├── Program.cs           # Root components, HttpClient, auth services, AddMudServices()
+├── App.razor            # Router with AuthorizeRouteView; unknown routes show Pages/NotFound.razor
+├── _Imports.razor       # Also sets [Authorize] on every page
+├── Features/
+│   └── Auth/
+│       ├── CookieAuthenticationStateProvider.cs # Signed-in user from /api/auth/me; login, register, logout
+│       ├── SessionExpiredHandler.cs             # HttpClient handler: 401 outside api/auth/ signs the user out
+│       ├── RedirectToLogin.razor                # Sends to /login?returnUrl=...
+│       ├── AuthRedirect.cs                      # Accepts only in-app return URLs
+│       ├── Login.razor                          # /login
+│       └── Register.razor                       # /register
 ├── Layout/
-│   └── MainLayout.razor # MudBlazor providers, app bar, main content
+│   └── MainLayout.razor # MudBlazor providers, app bar, navigation drawer, main content
 ├── Pages/
 │   ├── Home.razor       # "/" (placeholder)
 │   └── NotFound.razor
@@ -155,6 +164,17 @@ TheEverythingApp.Web/
     ├── service-worker.js            # Development: does nothing, so changes show on reload
     └── service-worker.published.js  # Published as service-worker.js: caches the app files
 ```
+
+### Frontend authentication
+
+The app cannot read the httpOnly `jwt` cookie, so it asks the API who is signed in.
+
+- `CookieAuthenticationStateProvider` (registered as itself and as `AuthenticationStateProvider`) calls `GET /api/auth/me` once and caches the result. `200` gives a `ClaimsPrincipal` with `NameIdentifier` (id) and `Name` (username); `401` or a network error gives an anonymous user
+- `LoginAsync` and `RegisterAsync` call the API and, on success, load `/api/auth/me` again and raise `NotifyAuthenticationStateChanged`. `RegisterAsync` logs in after registering, because register sets no cookie. `LogoutAsync` calls `POST /api/auth/logout` and sets the anonymous user, also when logout returns `401`
+- `_Imports.razor` has `@attribute [Authorize]`, so every page requires a signed-in user. `Login`, `Register` and `NotFound` have `[AllowAnonymous]`
+- `AuthorizeRouteView` in `App.razor` renders `RedirectToLogin` when the user is not signed in, and a progress indicator while `/api/auth/me` is loading. `AddCascadingAuthenticationState()` provides the state to `AuthorizeView` and to the `Task<AuthenticationState>` cascading parameter
+- `SessionExpiredHandler` is part of the `HttpClient`. When a response outside `api/auth/` is `401`, it calls `MarkSignedOut()`, and `AuthorizeRouteView` redirects to the login page. It resolves the provider from `IServiceProvider` at that moment, because the provider itself depends on the same `HttpClient`
+- `AuthRedirect.SafeReturnUrl` accepts only relative paths without a scheme, so `returnUrl` cannot send the user to another site
 
 ### HttpClient and the cookie
 

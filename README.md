@@ -3,7 +3,7 @@
 A personal assistant app for a single user. It currently tracks habits; more features are planned.
 
 - **Backend**: .NET 10 Web API with PostgreSQL, in `src/`
-- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has no pages yet besides a placeholder home page, so the app is still used through the API browser.
+- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in and registration, but no habits pages yet, so habits are still managed through the API browser.
 
 This file explains how to run and use the app on a local Windows machine. Project internals are documented in [AGENTS.md](AGENTS.md) and the skill it links to.
 
@@ -51,19 +51,22 @@ dotnet run --project src/TheEverythingApp.WebAPI --launch-profile https
 
 The API listens on `https://localhost:7126`. Use the `https` profile; the session cookie is marked `Secure`, and the addresses below use HTTPS.
 
-The same address serves the frontend: open `https://localhost:7126/`. It shows a placeholder home page for now.
+The same address serves the frontend: open `https://localhost:7126/`. When Visual Studio starts the API, it opens this page in the browser.
 
 ## Use the app
 
-The frontend has no login or habits pages yet. Until it does, open the API browser at `https://localhost:7126/scalar/v1`. Every operation below is a request you send from there.
-
 ### Create an account and sign in
 
-1. Call `POST /api/auth/register` with a username (3 to 15 characters) and a password (at least 6 characters). Registering does not sign you in.
-2. Call `POST /api/auth/login` with the same username and password. The browser now keeps the session cookie, and the other endpoints work.
-3. `GET /api/auth/me` shows who you are signed in as. `POST /api/auth/logout` signs you out.
+1. Open `https://localhost:7126/`. Without a session, the app shows the sign-in page.
+2. The first time, choose **Register** and enter a username (3 to 15 characters) and a password (at least 6 characters) twice. The app signs you in after registering.
+3. Later, sign in with the same username and password.
+4. The app bar shows your username and a sign-out button. The menu button opens the navigation drawer.
 
-You stay signed in for 24 hours. After that, call `POST /api/auth/login` again.
+You stay signed in for 24 hours. After that, the app shows the sign-in page again. In the app installed on the iPhone home screen, you sign in once separately, because it does not share cookies with Safari.
+
+### Use the API browser
+
+The frontend has no habits pages yet. For habits, open the API browser at `https://localhost:7126/scalar/v1` in the same browser where you signed in to the app, so the session cookie is sent. If you are not signed in there, call `POST /api/auth/login` first. Every operation below is a request you send from the API browser.
 
 ### Habits
 
@@ -88,7 +91,8 @@ You stay signed in for 24 hours. After that, call `POST /api/auth/login` again.
 
 | Problem | Cause and fix |
 |---|---|
-| Endpoints return `401` | You are not signed in, or the 24-hour session has expired. Call `POST /api/auth/login`. |
+| Endpoints return `401` in the API browser | You are not signed in, or the 24-hour session has expired. Sign in in the app or call `POST /api/auth/login`. |
+| Sign-in shows "Login failed (500)." | The API cannot reach the database. Start the database container with the `docker compose` command above. |
 | The API fails on startup or on the first request with a database connection error | The database container is not running. Start it with the `docker compose` command above. |
 | The API returns an error that a table does not exist | The migrations were not applied. Run the `dotnet ef database update` command above. |
 | `dotnet restore` or `dotnet build` fails with `NU1301` (source cannot be reached) | The packages come from the company Artifactory proxy in `nuget.config`, which is reachable only from the company network. |

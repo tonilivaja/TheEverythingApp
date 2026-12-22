@@ -1,0 +1,83 @@
+@page "/register"
+@attribute [AllowAnonymous]
+@using System.ComponentModel.DataAnnotations
+@inject CookieAuthenticationStateProvider Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Register</PageTitle>
+
+<MudPaper Class="pa-6 mx-auto mt-4" MaxWidth="400px">
+	<MudText Typo="Typo.h5" GutterBottom="true">Register</MudText>
+
+	<EditForm Model="_model" OnValidSubmit="SubmitAsync">
+		<DataAnnotationsValidator />
+
+		<MudTextField @bind-Value="_model.Username" For="@(() => _model.Username)" Label="Username"
+			HelperText="3 to 15 characters" AutoFocus="true" autocomplete="username" Class="mb-3" />
+		<MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Password"
+			HelperText="At least 6 characters" InputType="InputType.Password" autocomplete="new-password" Class="mb-3" />
+		<MudTextField @bind-Value="_model.ConfirmPassword" For="@(() => _model.ConfirmPassword)" Label="Confirm password"
+			InputType="InputType.Password" autocomplete="new-password" Class="mb-3" />
+
+		@if (_error is not null)
+		{
+			<MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_error</MudAlert>
+		}
+
+		<MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+			FullWidth="true" Disabled="_busy">Register</MudButton>
+	</EditForm>
+
+	<MudText Class="mt-4">
+		Already registered? <MudLink Href="@LoginHref">Sign in</MudLink>
+	</MudText>
+</MudPaper>
+
+@code {
+	[CascadingParameter]
+	private Task<AuthenticationState> AuthState { get; set; } = null!;
+
+	[SupplyParameterFromQuery]
+	private string? ReturnUrl { get; set; }
+
+	private readonly RegisterForm _model = new();
+	private string? _error;
+	private bool _busy;
+
+	private string LoginHref => string.IsNullOrEmpty(ReturnUrl) ? "login" : $"login?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+	protected override async Task OnInitializedAsync()
+	{
+		if ((await AuthState).User.Identity?.IsAuthenticated == true)
+			Navigation.NavigateTo(AuthRedirect.SafeReturnUrl(ReturnUrl), replace: true);
+	}
+
+	private async Task SubmitAsync()
+	{
+		_busy = true;
+		_error = await Auth.RegisterAsync(new RegisterRequest(_model.Username, _model.Password));
+		_busy = false;
+
+		if (_error is null)
+			Navigation.NavigateTo(AuthRedirect.SafeReturnUrl(ReturnUrl), replace: true);
+	}
+
+	// The username and password rules repeat the ones on RegisterRequest in Contracts.
+	// Blazor's DataAnnotationsValidator does not read attributes on record constructor
+	// parameters, so the record itself cannot be used as the form model.
+	private class RegisterForm
+	{
+		[Required]
+		[MinLength(3, ErrorMessage = "Username must be at least 3 characters long.")]
+		[MaxLength(15, ErrorMessage = "Username cannot exceed 15 characters.")]
+		public string Username { get; set; } = string.Empty;
+
+		[Required]
+		[MinLength(6, ErrorMessage = "Password must be at least 6 characters long.")]
+		public string Password { get; set; } = string.Empty;
+
+		[Required]
+		[Compare(nameof(Password), ErrorMessage = "The passwords do not match.")]
+		public string ConfirmPassword { get; set; } = string.Empty;
+	}
+}
