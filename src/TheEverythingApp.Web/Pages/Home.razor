@@ -1,22 +1,181 @@
 @page "/"
+@inject HabitsClient Habits
 
-<PageTitle>TheEverythingApp</PageTitle>
+<PageTitle>Dashboard</PageTitle>
 
-<PageHeader Title="Home" Subtitle="@($"Today is {HabitText.Date(LocalDate.Today)}")" />
+<PageHeader Title="Dashboard" Subtitle="Your habits today and this week.">
+	<Actions>
+		<MudButton Href="habits/month" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.CalendarMonth">Open month view</MudButton>
+	</Actions>
+</PageHeader>
 
-<MudGrid Spacing="3">
-	<MudItem xs="12" sm="6">
-		<a href="habits/month" class="mud-paper mud-paper-outlined link-card">
-			<span class="link-card-icon"><MudIcon Icon="@Icons.Material.Rounded.CalendarMonth" /></span>
-			<MudText Typo="Typo.h6">Month view</MudText>
-			<MudText Typo="Typo.body2" Class="mud-text-secondary">Fill in today's habits and see how each week went.</MudText>
-		</a>
-	</MudItem>
-	<MudItem xs="12" sm="6">
-		<a href="habits" class="mud-paper mud-paper-outlined link-card">
-			<span class="link-card-icon"><MudIcon Icon="@Icons.Material.Rounded.Checklist" /></span>
-			<MudText Typo="Typo.h6">Habits</MudText>
-			<MudText Typo="Typo.body2" Class="mud-text-secondary">Create and change habits, and see streaks and completion rates.</MudText>
-		</a>
-	</MudItem>
-</MudGrid>
+@if (_loadError is not null)
+{
+	<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+	<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+}
+else if (_habits is null)
+{
+	<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_habits.Count == 0)
+{
+	<MudPaper Outlined="true" Class="empty-state">
+		<MudIcon Icon="@Icons.Material.Rounded.Checklist" Size="Size.Large" Class="mud-text-secondary" />
+		<MudText Typo="Typo.h6">No habits yet</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Create one on the <MudLink Href="habits">Habits</MudLink> page.</MudText>
+	</MudPaper>
+}
+else
+{
+	<div class="kpi-grid">
+		<div class="kpi">
+			<div class="kpi-label">Logged today</div>
+			<div class="kpi-value">@_loggedToday<span class="kpi-of"> / @_habits.Count</span></div>
+			<div class="kpi-note">@(_habits.Count - _loggedToday) still open</div>
+		</div>
+		<div class="kpi">
+			<div class="kpi-label">On track this week</div>
+			<div class="kpi-value">@_greenThisWeek<span class="kpi-of"> / @_withGoal</span></div>
+			<div class="kpi-note">@(_redThisWeek == 0 ? "No goal missed" : $"{_redThisWeek} goal{(_redThisWeek == 1 ? "" : "s")} missed")</div>
+		</div>
+		<div class="kpi">
+			<div class="kpi-label">Completion, last 7 days</div>
+			<div class="kpi-value">@HabitText.Percent(_averageRate7)</div>
+			<div class="kpi-note">Average of all habits</div>
+		</div>
+		<div class="kpi">
+			<div class="kpi-label">Best current streak</div>
+			<div class="kpi-value">@(_bestStreak?.CurrentStreak ?? 0)<span class="kpi-of"> days</span></div>
+			<div class="kpi-note">@(_bestStreak is { CurrentStreak: > 0 } best ? best.HabitName : "No streak yet")</div>
+		</div>
+	</div>
+
+	<div class="section-header mt-8">
+		<div>
+			<MudText Typo="Typo.h6">This week</MudText>
+			<MudText Typo="Typo.body2" Class="mud-text-secondary">@WeekRange</MudText>
+		</div>
+		<MudButton Href="habits/month" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@Icons.Material.Rounded.ArrowForward">Fill in</MudButton>
+	</div>
+
+	<div class="data-table-wrap">
+		<table class="data-table week-table">
+			<thead>
+				<tr>
+					<th class="text-left">Habit</th>
+					@for (var i = 0; i < 7; i++)
+					{
+						var day = _weekStart.AddDays(i);
+						<th class="@(day == _today ? "is-today" : null)">@day.ToString("ddd")<span class="week-day-number">@day.Day</span></th>
+					}
+					<th class="text-right">Result</th>
+				</tr>
+			</thead>
+			<tbody>
+				@foreach (var habit in _habits)
+				{
+					var summary = MonthGrid.Summarize(habit, WeekEntries(habit), _weekStart, _today);
+					<tr>
+						<td class="text-left">
+							<a class="table-link" href="@($"habits/{habit.Id}")">@habit.Name</a>
+							<div class="table-sub">@MonthGrid.GoalShort(habit)</div>
+						</td>
+						@for (var i = 0; i < 7; i++)
+						{
+							var day = _weekStart.AddDays(i);
+							<td class="@(day == _today ? "is-today" : null)">@DayMark(habit, day)</td>
+						}
+						<td class="text-right">
+							@if (!string.IsNullOrEmpty(summary.Text))
+							{
+								<span class="@($"status status-{summary.State.ToString().ToLowerInvariant()}")" title="@summary.Hint">@summary.Text</span>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+@code {
+	private List<HabitResponse>? _habits;
+	private Dictionary<(int HabitId, DateOnly Date), HabitEntryResponse> _entries = [];
+	private string? _loadError;
+	private DateOnly _today;
+	private DateOnly _weekStart;
+	private int _loggedToday;
+	private int _withGoal;
+	private int _greenThisWeek;
+	private int _redThisWeek;
+	private double _averageRate7;
+	private HabitStatsResponse? _bestStreak;
+
+	private string WeekRange => $"{HabitText.Date(_weekStart)} – {HabitText.Date(_weekStart.AddDays(6))}";
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		_today = LocalDate.Today;
+		_weekStart = MonthGrid.MondayOf(_today);
+
+		try
+		{
+			var habitsTask = Habits.GetAllAsync(includeInactive: false);
+			var statsTask = Habits.GetAllStatsAsync(includeInactive: false);
+			var entriesTask = Habits.GetAllEntriesAsync(_weekStart, _weekStart.AddDays(6));
+			var habits = await habitsTask;
+			var stats = await statsTask;
+			var entries = await entriesTask;
+
+			_entries = entries.ToDictionary(e => (e.HabitId, e.CompletedAt));
+			_loggedToday = stats.Count(s => s.TodayEntry is not null);
+			_averageRate7 = stats.Count == 0 ? 0 : Math.Round(stats.Average(s => s.CompletionRateLast7Days), 1);
+			_bestStreak = stats.MaxBy(s => s.CurrentStreak);
+
+			var summaries = habits.Select(h => MonthGrid.Summarize(h, WeekEntries(h), _weekStart, _today)).ToList();
+			_withGoal = habits.Count(h => h.WeeklyGoalDays.HasValue || h.TargetValue.HasValue);
+			_greenThisWeek = summaries.Count(s => s.State == SummaryState.Green);
+			_redThisWeek = summaries.Count(s => s.State == SummaryState.Red);
+			_habits = habits;
+		}
+		catch (ApiException ex)
+		{
+			_loadError = ex.Message;
+		}
+	}
+
+	private List<HabitEntryResponse> WeekEntries(HabitResponse habit) =>
+		Enumerable.Range(0, 7)
+			.Select(i => _entries.GetValueOrDefault((habit.Id, _weekStart.AddDays(i))))
+			.OfType<HabitEntryResponse>()
+			.ToList();
+
+	// ✓ or ✗ for Binary habits, the amount for Quantified ones, "–" for a past day without an entry.
+	private RenderFragment DayMark(HabitResponse habit, DateOnly day) => __builder =>
+	{
+		var entry = _entries.GetValueOrDefault((habit.Id, day));
+		if (entry is null)
+		{
+			if (day < _today)
+			{
+				<span class="mark mark-missing" title="Not filled in">–</span>
+			}
+		}
+		else if (habit.TrackingType == TrackingType.Quantified)
+		{
+			<span class="mark-value">@(entry.ActualValue is { } value ? MonthGrid.Number(value) : "–")</span>
+		}
+		else if (entry.IsDone)
+		{
+			<span class="mark mark-done" title="Done"><MudIcon Icon="@Icons.Material.Rounded.Check" Size="Size.Small" /></span>
+		}
+		else
+		{
+			<span class="mark mark-not-done" title="Not done"><MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" /></span>
+		}
+	};
+}

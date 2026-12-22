@@ -60,7 +60,7 @@ The same address serves the frontend: open `https://localhost:7126/`. When Visua
 1. Open `https://localhost:7126/`. Without a session, the app shows the sign-in page.
 2. The first time, choose **Register** and enter a username (3 to 15 characters) and a password (at least 6 characters) twice. The app signs you in after registering.
 3. Later, sign in with the same username and password.
-4. The app bar shows your username and a sign-out button. The menu button opens the navigation drawer.
+4. The sidebar on the left has the pages, and at the bottom your username and a sign-out button. On a phone, the menu button at the top left opens it.
 
 The app is light or dark depending on the setting of your device, and switches when that setting changes.
 
@@ -68,7 +68,9 @@ You stay signed in for 24 hours. After that, the app shows the sign-in page agai
 
 ### Habits
 
-Open **Month view** or **Habits** in the navigation drawer. All dates are the local date of the device you use, and are written as 22.12.2026., whatever the language of the browser.
+The **Dashboard** (the first page after signing in) shows how many habits you have filled in today, how many are on track this week, the average completion of the last 7 days, your best current streak, and a table of this week with every habit's ✓, ✗ or amount per day. **Fill in** opens the month view.
+
+Open **Month view** or **Habits** in the sidebar. All dates are the local date of the device you use, and are written as 22.12.2026., whatever the language of the browser.
 
 **Month view** is a table like a spreadsheet: one row per day, one column per habit, and a summary row after every week.
 

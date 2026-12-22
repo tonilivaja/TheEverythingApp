@@ -76,7 +76,12 @@ else
 						@foreach (var habit in _habits)
 						{
 							var summary = MonthGrid.Summarize(habit, WeekEntries(habit, weekStart), weekStart, _today);
-							<td class="@($"summary-{summary.State.ToString().ToLowerInvariant()}")" title="@summary.Hint">@summary.Text</td>
+							<td title="@summary.Hint">
+								@if (!string.IsNullOrEmpty(summary.Text))
+								{
+									<span class="@($"status status-{summary.State.ToString().ToLowerInvariant()}")">@summary.Text</span>
+								}
+							</td>
 						}
 					</tr>
 				}

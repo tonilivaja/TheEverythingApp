@@ -1,132 +1,261 @@
-/* Theme: the colors are in Layout/AppTheme.cs. Before Blazor starts (loading screen) MudBlazor's
-   CSS variables do not exist yet, so the page background is set here as well. */
+/*
+	App styles. The theme colors are in Layout/AppTheme.cs and reach this file as MudBlazor CSS
+	variables (var(--mud-palette-...)), so light and dark mode both work. Only the loading screen
+	before Blazor starts uses fixed colors, which repeat the page background of the theme.
+*/
+
+/* ── Base ───────────────────────────────────────────────────────────────── */
+
 :root {
 	color-scheme: light dark;
 }
 
 html,
 body {
-	background: #F5F6F8;
-	color: #1F2937;
+	background: #FFFFFF;
+	color: #09090B;
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	/* Numbers line up in columns everywhere. */
+	font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-color-scheme: dark) {
 	html,
 	body {
-		background: #0F1115;
-		color: #E6E8EB;
+		background: #09090B;
+		color: #FAFAFA;
 	}
 
 	.loading-progress circle {
-		stroke: #2A2F37 !important;
+		stroke: #27272A !important;
 	}
 
 	.loading-progress circle:last-child {
-		stroke: #818CF8 !important;
+		stroke: #FAFAFA !important;
 	}
 }
 
-/* Flat top bar and drawer, separated from the page by a line. */
-.app-bar {
-	border-bottom: 1px solid var(--mud-palette-lines-default);
+.text-left {
+	text-align: left !important;
 }
 
-.app-drawer {
+.text-right {
+	text-align: right !important;
+}
+
+/* ── App shell: sidebar, top bar, content ─────────────────────────────── */
+
+.app-sidebar {
 	border-right: 1px solid var(--mud-palette-lines-default);
 }
 
-.app-brand {
+.app-sidebar .mud-drawer-content {
+	display: flex;
+	flex-direction: column;
+}
+
+.sidebar-brand {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 10px;
+	height: 56px;
+	padding: 0 16px;
 	color: inherit;
 	text-decoration: none;
-	font-size: 1.125rem;
-	font-weight: 700;
-	letter-spacing: -0.01em;
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+	flex-shrink: 0;
 }
 
-/* Drawer links: rounded, the active one tinted with the accent color. */
-.app-nav {
-	padding: 8px;
-}
-
-.app-nav .mud-nav-link {
-	border-radius: var(--mud-default-borderradius);
-	margin-bottom: 2px;
-	font-weight: 500;
-}
-
-.app-nav .mud-nav-link.active {
-	background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
-	color: var(--mud-palette-primary);
-}
-
-.app-nav .mud-nav-link.active .mud-nav-link-icon {
-	color: var(--mud-palette-primary);
-}
-
-/* Flat buttons, like the cards. */
-.mud-button-filled,
-.mud-button-filled:hover {
-	box-shadow: none;
-}
-
-/* Cards: a line instead of a shadow. */
-.mud-paper-outlined {
-	border-color: var(--mud-palette-lines-default);
-}
-
-/* Numbers line up in columns everywhere. */
-body {
-	font-variant-numeric: tabular-nums;
-}
-
-/* Top bar: the signed-in user. */
-.app-user {
+.sidebar-brand-text {
 	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin-right: 4px;
+	flex-direction: column;
+	line-height: 1.2;
 }
 
-.app-user .mud-avatar {
-	width: 28px;
-	height: 28px;
-	font-size: 0.8125rem;
-	font-weight: 600;
-}
-
-.app-user-name {
+.sidebar-brand-name {
 	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--mud-palette-text-primary);
+}
+
+.sidebar-brand-sub {
+	font-size: 0.75rem;
 	color: var(--mud-palette-text-secondary);
 }
 
-@media (max-width: 599.98px) {
-	.app-user-name {
-		display: none;
-	}
+.app-logo {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 7px;
+	background: var(--mud-palette-primary);
+	color: var(--mud-palette-primary-text);
+	flex-shrink: 0;
 }
 
-/* Drawer: a small heading above a group of links. */
+.app-nav {
+	flex: 1 1 auto;
+	padding: 8px;
+}
+
 .app-nav-section {
-	padding: 16px 16px 6px;
+	padding: 16px 10px 6px;
 	font-size: 0.6875rem;
 	font-weight: 600;
-	letter-spacing: 0.06em;
+	letter-spacing: 0.04em;
 	text-transform: uppercase;
 	color: var(--mud-palette-text-secondary);
 }
 
-/* Page header (Common/PageHeader.razor). */
+.app-nav .mud-nav-link {
+	min-height: 34px;
+	padding: 6px 10px;
+	border-radius: var(--mud-default-borderradius);
+	margin-bottom: 1px;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--mud-palette-drawer-text);
+}
+
+.app-nav .mud-nav-link .mud-nav-link-icon {
+	font-size: 1.125rem;
+	margin-right: 10px;
+}
+
+.app-nav .mud-nav-link:hover:not(.active) {
+	background: var(--mud-palette-background-gray);
+}
+
+.app-nav .mud-nav-link.active {
+	background: var(--mud-palette-background-gray);
+	color: var(--mud-palette-text-primary);
+	font-weight: 600;
+}
+
+.app-nav .mud-nav-link.active .mud-nav-link-icon {
+	color: var(--mud-palette-text-primary);
+}
+
+.sidebar-user {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 8px;
+	padding: 8px;
+	border: 1px solid var(--mud-palette-lines-default);
+	border-radius: var(--mud-default-borderradius);
+	background: var(--mud-palette-surface);
+	flex-shrink: 0;
+}
+
+.sidebar-user-text {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-width: 0;
+	line-height: 1.25;
+}
+
+.sidebar-user-name {
+	font-size: 0.8125rem;
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sidebar-user-sub {
+	font-size: 0.75rem;
+	color: var(--mud-palette-text-secondary);
+}
+
+.avatar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	background: var(--mud-palette-background-gray);
+	border: 1px solid var(--mud-palette-lines-default);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	flex-shrink: 0;
+}
+
+.app-bar {
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.app-bar .mud-toolbar {
+	padding-left: 16px;
+	padding-right: 16px;
+}
+
+.breadcrumbs {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	font-size: 0.875rem;
+	white-space: nowrap;
+}
+
+.breadcrumbs a {
+	color: var(--mud-palette-text-secondary);
+	text-decoration: none;
+}
+
+.breadcrumbs a:hover {
+	color: var(--mud-palette-text-primary);
+}
+
+.breadcrumb-separator {
+	color: var(--mud-palette-text-disabled);
+}
+
+.breadcrumb-current {
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.app-bar-date {
+	font-size: 0.8125rem;
+	color: var(--mud-palette-text-secondary);
+	white-space: nowrap;
+}
+
+@media (max-width: 599.98px) {
+	.app-bar-date {
+		display: none;
+	}
+}
+
+.app-content {
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 28px 32px 48px;
+}
+
+@media (max-width: 599.98px) {
+	.app-content {
+		padding: 20px 16px 40px;
+	}
+}
+
+/* ── Page header (Common/PageHeader.razor) and sections ───────────────── */
+
 .page-header {
 	margin-bottom: 24px;
 }
 
 .page-header-back {
-	margin: 0 0 8px -8px;
+	margin: 0 0 6px -8px;
 	color: var(--mud-palette-text-secondary);
 }
 
@@ -149,14 +278,42 @@ body {
 	gap: 8px;
 }
 
-/* A heading with controls on the right, inside a page. */
 .section-header {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
+	align-items: flex-end;
 	justify-content: space-between;
 	gap: 8px 16px;
 	margin-bottom: 12px;
+}
+
+/* ── Controls ─────────────────────────────────────────────────────────── */
+
+.mud-button-root.mud-button {
+	min-height: 34px;
+	padding: 6px 14px;
+}
+
+.mud-button-root.mud-button.mud-button-size-small {
+	min-height: 30px;
+	padding: 4px 10px;
+}
+
+/* Flat buttons, like the cards. */
+.mud-button-filled,
+.mud-button-filled:hover {
+	box-shadow: none !important;
+}
+
+.mud-button-outlined {
+	border-color: var(--mud-palette-lines-inputs);
+	background: var(--mud-palette-surface);
+}
+
+/* Cards: a line and a faint shadow. */
+.mud-paper-outlined {
+	border-color: var(--mud-palette-lines-default);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 /* Buttons joined into one control: ‹ Today › on the month page. */
@@ -166,19 +323,24 @@ body {
 	border-radius: var(--mud-default-borderradius);
 	overflow: hidden;
 	background: var(--mud-palette-surface);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .segmented a {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	min-width: 36px;
-	height: 34px;
+	min-width: 34px;
+	height: 32px;
 	padding: 0 12px;
 	color: var(--mud-palette-text-primary);
 	text-decoration: none;
-	font-size: 0.875rem;
-	font-weight: 600;
+	font-size: 0.8125rem;
+	font-weight: 500;
+}
+
+.segmented a .mud-icon-root {
+	font-size: 1.125rem;
 }
 
 .segmented a + a {
@@ -186,12 +348,109 @@ body {
 }
 
 .segmented a:hover {
-	background: var(--mud-palette-action-default-hover);
+	background: var(--mud-palette-background-gray);
 }
 
 .segmented a.current {
 	color: var(--mud-palette-text-disabled);
 	pointer-events: none;
+}
+
+/* Dialogs: a line between the title and the content. */
+.mud-dialog {
+	border: 1px solid var(--mud-palette-lines-default);
+	box-shadow: 0 16px 48px rgba(0, 0, 0, 0.16) !important;
+}
+
+.mud-dialog .mud-dialog-title {
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+	padding-bottom: 12px;
+	margin-bottom: 8px;
+}
+
+.mud-dialog .mud-dialog-title h6 {
+	font-weight: 600;
+}
+
+/* ── Status labels, badges, marks ─────────────────────────────────────── */
+
+/* A small rounded label. status-green and status-red show a result, status-neutral an open one. */
+.status {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 8px;
+	border-radius: 999px;
+	border: 1px solid transparent;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.5;
+	white-space: nowrap;
+}
+
+.status-green {
+	color: var(--mud-palette-success);
+	background: color-mix(in srgb, var(--mud-palette-success) 12%, transparent);
+	border-color: color-mix(in srgb, var(--mud-palette-success) 25%, transparent);
+}
+
+.status-red {
+	color: var(--mud-palette-error);
+	background: color-mix(in srgb, var(--mud-palette-error) 10%, transparent);
+	border-color: color-mix(in srgb, var(--mud-palette-error) 25%, transparent);
+}
+
+.status-neutral,
+.status-none {
+	color: var(--mud-palette-text-secondary);
+	background: var(--mud-palette-background-gray);
+	border-color: var(--mud-palette-lines-default);
+}
+
+/* Small grey label, for example "Inactive". */
+.badge {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 999px;
+	border: 1px solid var(--mud-palette-lines-default);
+	background: var(--mud-palette-background-gray);
+	color: var(--mud-palette-text-secondary);
+	font-size: 0.6875rem;
+	font-weight: 600;
+}
+
+/* ✓ and ✗ in a small rounded square (dashboard). */
+.mark {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 5px;
+	font-size: 0.75rem;
+}
+
+.mark .mud-icon-root {
+	font-size: 0.9375rem;
+}
+
+.mark-done {
+	color: var(--mud-palette-success);
+	background: color-mix(in srgb, var(--mud-palette-success) 14%, transparent);
+}
+
+.mark-not-done {
+	color: var(--mud-palette-error);
+	background: color-mix(in srgb, var(--mud-palette-error) 12%, transparent);
+}
+
+.mark-missing {
+	color: var(--mud-palette-text-disabled);
+}
+
+.mark-value {
+	font-size: 0.8125rem;
+	font-weight: 500;
 }
 
 /* Shown when a list has no items. */
@@ -200,33 +459,165 @@ body {
 	flex-direction: column;
 	align-items: center;
 	gap: 4px;
-	padding: 40px 16px;
+	padding: 48px 16px;
+	text-align: center;
+	border-style: dashed !important;
+}
+
+/* ── Dashboard (Pages/Home.razor) ─────────────────────────────────────── */
+
+.kpi-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 16px;
+}
+
+@media (max-width: 959.98px) {
+	.kpi-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+.kpi {
+	padding: 16px 18px;
+	border: 1px solid var(--mud-palette-lines-default);
+	border-radius: 8px;
+	background: var(--mud-palette-surface);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.kpi-label {
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--mud-palette-text-secondary);
+}
+
+.kpi-value {
+	margin-top: 6px;
+	font-size: 1.75rem;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1.2;
+}
+
+.kpi-of {
+	font-size: 0.875rem;
+	font-weight: 500;
+	letter-spacing: 0;
+	color: var(--mud-palette-text-secondary);
+}
+
+.kpi-note {
+	margin-top: 4px;
+	font-size: 0.75rem;
+	color: var(--mud-palette-text-secondary);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* ── Tables ───────────────────────────────────────────────────────────── */
+
+.data-table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--mud-palette-lines-default);
+	border-radius: 8px;
+	background: var(--mud-palette-surface);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.data-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.8125rem;
+}
+
+.data-table th {
+	height: 38px;
+	padding: 0 12px;
+	background: var(--mud-palette-background-gray);
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+	color: var(--mud-palette-text-secondary);
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-align: center;
+	white-space: nowrap;
+}
+
+.data-table td {
+	height: 52px;
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--mud-palette-lines-default);
 	text-align: center;
 }
 
-/* Small grey label, for example "Inactive". */
-.badge {
-	display: inline-block;
-	padding: 1px 8px;
-	border-radius: 999px;
+.data-table tbody tr:last-child td {
+	border-bottom: none;
+}
+
+.data-table tbody tr:hover td {
+	background: color-mix(in srgb, var(--mud-palette-background-gray) 50%, transparent);
+}
+
+.data-table .is-today {
+	background: color-mix(in srgb, var(--mud-palette-info) 7%, transparent);
+}
+
+.data-table th.is-today {
+	color: var(--mud-palette-info);
+}
+
+.week-day-number {
+	margin-left: 4px;
+	font-weight: 400;
+}
+
+.table-link {
+	color: var(--mud-palette-text-primary);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.table-link:hover {
+	text-decoration: underline;
+}
+
+.table-sub {
+	font-size: 0.75rem;
+	color: var(--mud-palette-text-secondary);
+}
+
+/* MudTable (habit details history): the same header as .data-table. */
+.mud-table-outlined {
+	border-color: var(--mud-palette-lines-default) !important;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.mud-table-head .mud-table-cell {
 	background: var(--mud-palette-background-gray);
 	color: var(--mud-palette-text-secondary);
 	font-size: 0.75rem;
 	font-weight: 600;
 }
 
-/* Habits page: one list with a header row; the stats are columns on wide screens
-   and a row below the name on phones. */
+/* ── Habits page: one list with a header row; the stats are columns on wide screens
+      and a row below the name on phones ──────────────────────────────── */
+
 .habit-list {
 	overflow: hidden;
+	border-radius: 8px !important;
 }
 
 .habit-row {
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	padding: 12px 8px 12px 12px;
+	padding: 10px 8px 10px 12px;
 	border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.habit-row:not(.habit-list-header):hover {
+	background: color-mix(in srgb, var(--mud-palette-background-gray) 50%, transparent);
 }
 
 .habit-row:last-child {
@@ -238,14 +629,13 @@ body {
 }
 
 .habit-list-header {
-	padding-top: 8px;
-	padding-bottom: 8px;
+	min-height: 38px;
+	padding-top: 0;
+	padding-bottom: 0;
 	background: var(--mud-palette-background-gray);
 	color: var(--mud-palette-text-secondary);
 	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
 }
 
 .habit-check {
@@ -266,12 +656,12 @@ body {
 }
 
 .habit-name:hover {
-	color: var(--mud-palette-primary);
+	text-decoration: underline;
 }
 
 .habit-meta,
 .habit-today {
-	font-size: 0.8125rem;
+	font-size: 0.75rem;
 	color: var(--mud-palette-text-secondary);
 	margin-top: 2px;
 }
@@ -301,7 +691,7 @@ body {
 }
 
 .habit-stat-note {
-	font-size: 0.75rem;
+	font-size: 0.6875rem;
 	color: var(--mud-palette-text-secondary);
 }
 
@@ -346,13 +736,12 @@ body {
 		display: block;
 		font-size: 0.6875rem;
 		font-weight: 600;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
 		color: var(--mud-palette-text-secondary);
 	}
 }
 
-/* Habit details page: key facts and stat tiles. */
+/* ── Habit details page: key facts and stat tiles ─────────────────────── */
+
 .facts {
 	display: flex;
 	flex-wrap: wrap;
@@ -362,84 +751,205 @@ body {
 
 .facts dt {
 	font-size: 0.75rem;
-	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	font-weight: 500;
 	color: var(--mud-palette-text-secondary);
 }
 
 .facts dd {
 	margin: 2px 0 0;
-	font-size: 0.9375rem;
+	font-size: 0.875rem;
+	font-weight: 500;
 }
 
 .stat-tile {
-	padding: 12px 16px;
+	padding: 14px 16px;
 	height: 100%;
+	border-radius: 8px !important;
 }
 
 .stat-tile-label {
 	font-size: 0.75rem;
+	font-weight: 500;
 	color: var(--mud-palette-text-secondary);
 }
 
 .stat-tile-value {
 	margin-top: 4px;
 	font-size: 1.375rem;
-	font-weight: 600;
-	letter-spacing: -0.01em;
+	font-weight: 700;
+	letter-spacing: -0.02em;
 }
 
-/* Sign-in and register. */
+/* ── Sign-in and register ─────────────────────────────────────────────── */
+
 .auth-page {
 	display: flex;
-	justify-content: center;
+	flex-direction: column;
+	align-items: center;
 	padding-top: 8vh;
+}
+
+.auth-brand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 24px;
+	font-size: 1rem;
+	font-weight: 600;
 }
 
 .auth-card {
 	width: 100%;
-	max-width: 400px;
-	padding: 32px;
+	max-width: 380px;
+	padding: 28px;
+	border-radius: 10px !important;
 }
 
-/* A card that is a link (home page). */
-.link-card {
-	display: block;
-	height: 100%;
-	padding: 20px;
+/* ── Habits month view (Features/Habits/HabitsMonthPage.razor) ────────── */
+
+/* Scrolls in both directions, so the header row and the day column can stay in place.
+   The height leaves room for the top bar, the month title and the caption, so the page itself
+   does not scroll; dvh excludes the browser toolbars on the iPhone. */
+.habit-grid-wrap {
+	overflow: auto;
+	max-height: calc(100vh - 270px);
+	max-height: calc(100dvh - 270px);
+	min-height: 320px;
+	border: 1px solid var(--mud-palette-lines-default);
+	border-radius: 8px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+/* On phones the month buttons go below the title, so the header is taller. */
+@media (max-width: 599.98px) {
+	.habit-grid-wrap {
+		max-height: calc(100vh - 330px);
+		max-height: calc(100dvh - 330px);
+	}
+}
+
+.habit-grid {
+	border-collapse: separate;
+	border-spacing: 0;
+	min-width: 100%;
+	font-size: 0.8125rem;
+}
+
+.habit-grid th,
+.habit-grid td {
+	height: 36px;
+	padding: 4px 10px;
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+	text-align: center;
+	white-space: nowrap;
+	background: var(--mud-palette-surface);
+}
+
+.habit-grid thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	min-width: 84px;
+	padding-top: 8px;
+	padding-bottom: 8px;
+	background: var(--mud-palette-background-gray);
+	font-weight: 600;
+	vertical-align: bottom;
+}
+
+.habit-grid thead th a {
 	color: inherit;
 	text-decoration: none;
-	transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.link-card:hover {
-	border-color: var(--mud-palette-primary);
-	box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+.habit-grid .goal {
+	font-size: 0.6875rem;
+	font-weight: 400;
+	color: var(--mud-palette-text-secondary);
 }
 
-.link-card-icon {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 40px;
-	height: 40px;
-	margin-bottom: 12px;
-	border-radius: var(--mud-default-borderradius);
-	background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
-	color: var(--mud-palette-primary);
+.habit-grid .day-col {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	text-align: left;
+	font-weight: 400;
+	border-right: 1px solid var(--mud-palette-lines-default);
 }
 
-/* Dialogs: a line between the title and the content. */
-.mud-dialog .mud-dialog-title {
-	border-bottom: 1px solid var(--mud-palette-lines-default);
-	padding-bottom: 12px;
-	margin-bottom: 8px;
+.habit-grid thead th.day-col {
+	z-index: 3;
 }
 
-.mud-dialog .mud-dialog-title h6 {
+.habit-grid .labels {
+	display: inline-block;
+	max-width: 120px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
+}
+
+.habit-grid .cell.editable {
+	cursor: pointer;
+}
+
+.habit-grid .cell.editable:hover {
+	box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs);
+}
+
+.habit-grid .cell.done {
+	color: var(--mud-palette-success);
+}
+
+.habit-grid .cell.not-done {
+	color: var(--mud-palette-error);
+}
+
+/* The check icon must not make its row taller than rows with text. */
+.habit-grid .cell .mud-icon-root {
+	width: 18px;
+	height: 18px;
+	vertical-align: middle;
+}
+
+.habit-grid .cell.missing {
+	color: var(--mud-palette-text-disabled);
+}
+
+.habit-grid .cell.busy {
+	opacity: 0.4;
+}
+
+.habit-grid tr.today th,
+.habit-grid tr.today td {
+	background: color-mix(in srgb, var(--mud-palette-info) 7%, var(--mud-palette-surface));
+	font-weight: 500;
+}
+
+.habit-grid tr.today th {
+	color: var(--mud-palette-info);
 	font-weight: 600;
 }
+
+.habit-grid tr.future th,
+.habit-grid tr.future td {
+	color: var(--mud-palette-text-disabled);
+}
+
+.habit-grid tr.other-month th {
+	font-style: italic;
+}
+
+.habit-grid .summary-row th,
+.habit-grid .summary-row td {
+	height: 40px;
+	font-weight: 600;
+	border-bottom: 1px solid var(--mud-palette-lines-inputs);
+	background: color-mix(in srgb, var(--mud-palette-background-gray) 60%, var(--mud-palette-surface));
+}
+
+
+/* ── Template: error banner and loading indicator ─────────────────────── */
 
 #blazor-error-ui {
 	color-scheme: light only;
@@ -490,7 +1000,7 @@ body {
 	}
 
 		.loading-progress circle:last-child {
-			stroke: #4F46E5;
+			stroke: #18181B;
 			stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
 			transition: stroke-dasharray 0.05s ease-in-out;
 		}
@@ -505,150 +1015,3 @@ body {
 	.loading-progress-text:after {
 		content: var(--blazor-load-percentage-text, "Loading");
 	}
-
-/* Habits month view (Features/Habits/HabitsMonthPage.razor) */
-
-/* Scrolls in both directions, so the header row and the day column can stay in place.
-   The height leaves room for the top bar, the month title and the caption, so the page itself
-   does not scroll; dvh excludes the browser toolbars on the iPhone. */
-.habit-grid-wrap {
-	overflow: auto;
-	max-height: calc(100vh - 250px);
-	max-height: calc(100dvh - 250px);
-	min-height: 320px;
-	border: 1px solid var(--mud-palette-lines-default);
-	border-radius: var(--mud-default-borderradius);
-}
-
-/* On phones the month buttons go below the title, so the header is taller. */
-@media (max-width: 599.98px) {
-	.habit-grid-wrap {
-		max-height: calc(100vh - 300px);
-		max-height: calc(100dvh - 300px);
-	}
-}
-
-.habit-grid {
-	border-collapse: separate;
-	border-spacing: 0;
-	min-width: 100%;
-	font-size: 0.875rem;
-}
-
-.habit-grid th,
-.habit-grid td {
-	height: 36px;
-	padding: 4px 10px;
-	border-bottom: 1px solid var(--mud-palette-lines-default);
-	text-align: center;
-	white-space: nowrap;
-	background: var(--mud-palette-surface);
-}
-
-.habit-grid thead th {
-	position: sticky;
-	top: 0;
-	z-index: 2;
-	min-width: 84px;
-	font-weight: 500;
-	vertical-align: bottom;
-}
-
-.habit-grid thead th a {
-	color: inherit;
-	text-decoration: none;
-}
-
-.habit-grid .goal {
-	font-size: 0.75rem;
-	font-weight: 400;
-	color: var(--mud-palette-text-secondary);
-}
-
-.habit-grid .day-col {
-	position: sticky;
-	left: 0;
-	z-index: 1;
-	text-align: left;
-	font-weight: 400;
-	border-right: 1px solid var(--mud-palette-lines-default);
-}
-
-.habit-grid thead th.day-col {
-	z-index: 3;
-}
-
-.habit-grid .labels {
-	display: inline-block;
-	max-width: 120px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	vertical-align: bottom;
-}
-
-.habit-grid .cell.editable {
-	cursor: pointer;
-}
-
-.habit-grid .cell.editable:hover {
-	filter: brightness(0.95);
-}
-
-.habit-grid .cell.done {
-	color: var(--mud-palette-success);
-}
-
-.habit-grid .cell.not-done {
-	color: var(--mud-palette-error);
-}
-
-/* The check icon must not make its row taller than rows with text. */
-.habit-grid .cell .mud-icon-root {
-	width: 18px;
-	height: 18px;
-	vertical-align: middle;
-}
-
-.habit-grid .cell.missing {
-	color: var(--mud-palette-warning);
-}
-
-.habit-grid .cell.busy {
-	opacity: 0.4;
-}
-
-.habit-grid tr.today th,
-.habit-grid tr.today td {
-	background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface));
-	font-weight: 500;
-}
-
-.habit-grid tr.future th,
-.habit-grid tr.future td {
-	color: var(--mud-palette-text-disabled);
-}
-
-.habit-grid tr.other-month th {
-	font-style: italic;
-}
-
-.habit-grid .summary-row th,
-.habit-grid .summary-row td {
-	font-weight: 600;
-	border-bottom: 2px solid var(--mud-palette-lines-default);
-	background: var(--mud-palette-background-gray);
-}
-
-.habit-grid .summary-row td.summary-green {
-	background: color-mix(in srgb, var(--mud-palette-success) 25%, var(--mud-palette-surface));
-}
-
-.habit-grid .summary-row td.summary-red {
-	background: color-mix(in srgb, var(--mud-palette-error) 22%, var(--mud-palette-surface));
-}
-
-.habit-grid .summary-row td.summary-neutral {
-	color: var(--mud-palette-text-secondary);
-	font-weight: 400;
-	font-style: italic;
-}

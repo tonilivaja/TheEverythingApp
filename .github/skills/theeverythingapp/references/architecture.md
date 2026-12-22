@@ -167,10 +167,11 @@ TheEverythingApp.Web/
 │       ├── HabitActions.cs        # Delete confirmation shared by both pages
 │       └── HabitText.cs           # Display formats: target, amount, date, percent
 ├── Layout/
+│   ├── AppLogo.razor    # The logo: a check in a dark rounded square
 │   ├── AppTheme.cs      # MudBlazor theme: light and dark palette, font, typography
-│   └── MainLayout.razor # MudBlazor providers, app bar, navigation drawer, main content; dark mode follows the device
+│   └── MainLayout.razor # MudBlazor providers, sidebar, top bar with breadcrumbs, main content; dark mode follows the device
 ├── Pages/
-│   ├── Home.razor       # "/", links to the month view and Habits
+│   ├── Home.razor       # "/", the dashboard: today, this week
 │   └── NotFound.razor
 └── wwwroot/
     ├── index.html                   # Loads MudBlazor CSS/JS and registers the service worker

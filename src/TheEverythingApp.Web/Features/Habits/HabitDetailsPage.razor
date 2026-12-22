@@ -86,7 +86,9 @@ else
 				<MudTd DataLabel="Date">@HabitText.Date(context.CompletedAt)</MudTd>
 				@if (_habit.TrackingType == TrackingType.Binary)
 				{
-					<MudTd DataLabel="Result" Class="@(context.IsDone ? "mud-success-text" : "mud-error-text")">@(context.IsDone ? "Done" : "Not done")</MudTd>
+					<MudTd DataLabel="Result">
+						<span class="@(context.IsDone ? "status status-green" : "status status-red")">@(context.IsDone ? "Done" : "Not done")</span>
+					</MudTd>
 				}
 				@if (_habit.TrackingType == TrackingType.Quantified)
 				{

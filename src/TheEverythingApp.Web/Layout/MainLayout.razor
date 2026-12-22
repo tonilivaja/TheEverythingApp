@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject CookieAuthenticationStateProvider Auth
 @inject NavigationManager Navigation
 
@@ -9,43 +10,69 @@
 <MudSnackbarProvider />
 
 <MudLayout>
-	<MudAppBar Elevation="0" Class="app-bar">
-		<AuthorizeView>
-			<MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
-				OnClick="ToggleDrawer" aria-label="Menu" />
-		</AuthorizeView>
-		<a href="" class="app-brand">
-			<MudIcon Icon="@Icons.Material.Rounded.TaskAlt" Color="Color.Primary" />
-			<span>TheEverythingApp</span>
-		</a>
-		<MudSpacer />
-		<AuthorizeView>
-			<div class="app-user">
-				<MudAvatar Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@Initial(context.User.Identity?.Name)</MudAvatar>
-				<span class="app-user-name">@context.User.Identity?.Name</span>
-			</div>
-			<MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit" Edge="Edge.End"
-				OnClick="LogoutAsync" aria-label="Sign out" title="Sign out" />
-		</AuthorizeView>
-	</MudAppBar>
-
 	<AuthorizeView>
-		@* Responsive: always shown on wide screens, an overlay that closes after a click on narrow screens. *@
-		<MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always" Elevation="0" Class="app-drawer">
+		@*
+			Responsive: always shown on wide screens, an overlay that closes after a click on narrow screens.
+			ClipMode Never: the sidebar runs the full height of the window, and the top bar starts next to it.
+		*@
+		<MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Never" Elevation="0" Class="app-sidebar">
+			<a href="" class="sidebar-brand">
+				<AppLogo />
+				<span class="sidebar-brand-text">
+					<span class="sidebar-brand-name">Everything</span>
+					<span class="sidebar-brand-sub">Personal workspace</span>
+				</span>
+			</a>
+
 			<MudNavMenu Class="app-nav">
-				<MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Home">Home</MudNavLink>
+				<div class="app-nav-section">Overview</div>
+				<MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.SpaceDashboard">Dashboard</MudNavLink>
 				<div class="app-nav-section">Habits</div>
 				<MudNavLink Href="habits/month" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.CalendarMonth">Month view</MudNavLink>
 				@* Match="All": /habits/month must not highlight this link as well. *@
 				<MudNavLink Href="habits" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Checklist">Habits</MudNavLink>
 			</MudNavMenu>
+
+			<div class="sidebar-user">
+				<span class="avatar">@Initial(context.User.Identity?.Name)</span>
+				<span class="sidebar-user-text">
+					<span class="sidebar-user-name">@context.User.Identity?.Name</span>
+					<span class="sidebar-user-sub">Signed in</span>
+				</span>
+				<MudIconButton Icon="@Icons.Material.Rounded.Logout" Size="Size.Small" OnClick="LogoutAsync"
+					aria-label="Sign out" title="Sign out" />
+			</div>
 		</MudDrawer>
 	</AuthorizeView>
 
+	@* Only when signed in: the sign-in and register pages show the logo themselves. *@
+	<AuthorizeView>
+		<MudAppBar Elevation="0" Class="app-bar">
+			<MudIconButton Icon="@Icons.Material.Rounded.Menu" Size="Size.Small" Edge="Edge.Start" OnClick="ToggleDrawer"
+				aria-label="Menu" title="Show or hide the menu" Class="mr-2" />
+			<nav class="breadcrumbs" aria-label="Breadcrumb">
+				@foreach (var (text, href) in Breadcrumbs())
+				{
+					@if (href is null)
+					{
+						<span class="breadcrumb-current">@text</span>
+					}
+					else
+					{
+						<a href="@href">@text</a>
+						<span class="breadcrumb-separator">/</span>
+					}
+				}
+			</nav>
+			<MudSpacer />
+			<span class="app-bar-date">@HabitText.Date(LocalDate.Today)</span>
+		</MudAppBar>
+	</AuthorizeView>
+
 	<MudMainContent>
-		<MudContainer MaxWidth="MaxWidth.Medium" Class="pt-6 pb-8">
+		<div class="app-content">
 			@Body
-		</MudContainer>
+		</div>
 	</MudMainContent>
 </MudLayout>
 
@@ -54,6 +81,8 @@
 	private bool _isDarkMode;
 	private bool _drawerOpen = true;
 
+	protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
 	protected override async Task OnAfterRenderAsync(bool firstRender)
 	{
 		if (firstRender)
@@ -61,6 +90,22 @@
 			_isDarkMode = await _themeProvider.GetSystemDarkModeAsync();
 			StateHasChanged();
 		}
+	}
+
+	// The breadcrumbs in the top bar follow the address; the last item is the current page.
+	private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+	private List<(string Text, string? Href)> Breadcrumbs()
+	{
+		var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+
+		if (path == "habits")
+			return [("Habits", null)];
+		if (path.StartsWith("habits/month"))
+			return [("Habits", "habits"), ("Month view", null)];
+		if (path.StartsWith("habits/"))
+			return [("Habits", "habits"), ("Details", null)];
+		return [("Dashboard", null)];
 	}
 
 	private static string Initial(string? name) => string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
@@ -72,4 +117,6 @@
 		await Auth.LogoutAsync();
 		Navigation.NavigateTo("login", replace: true);
 	}
+
+	public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 }
