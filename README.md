@@ -69,10 +69,10 @@ You stay signed in for 24 hours. After that, the app shows the sign-in page agai
 Open **Habits** in the navigation drawer. All dates are the local date of the device you use.
 
 - **Create a habit**: **New habit**. Enter a name (2 to 25 characters), an optional description (up to 50 characters), and a tracking type:
-  - **Binary**: you either did it or you did not.
-  - **Quantified**: it has an optional target value and unit (up to 10 characters), for example 5 km.
-  The tracking type cannot be changed later.
-- **Mark a habit as done today**: check the box next to it. For a Quantified habit, a dialog asks for the amount (filled in with the target) and optional notes. Uncheck the box to remove today's entry.
+  - **Binary**: you either did it or you did not. It can have a weekly goal: at least or at most a number of days per week, for example at least 4 trainings. Turn on **Record labels** to note what you did each day, for example "Push" or "Legs" for training, or several supplements for one day.
+  - **Quantified**: it has a daily goal, at least or at most a target value, with an optional unit (up to 10 characters). For example at least 10000 steps, or at most 2200 kcal.
+  The tracking type cannot be changed later. The goals will be used by the month view, which is not built yet.
+- **Mark a habit as done today**: check the box next to it. For a Quantified habit, a dialog asks for the amount (filled in with the target) and optional notes. For a habit with labels, the dialog asks for the labels: type a new one and press Enter, or click one you used before. Uncheck the box to remove today's entry.
 - **Log an entry for another day, or with notes**: the menu (⋮) next to the habit → **Log entry**. You can choose any date up to today. Each habit can have one entry per day.
 - **See statistics**: each habit shows its current and longest streak, the number of completions, and the completion rate for the last 7 and 30 days.
 - **See past entries**: click the habit's name. The details page shows the statistics and all entries, newest first, and can be limited with From and To dates. An entry cannot be changed; delete it and log it again.

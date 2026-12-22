@@ -5,6 +5,8 @@
 <MudDialog>
 	<DialogContent>
 		<EditForm id="entry-form" Model="_model" OnValidSubmit="SaveAsync">
+			@* Disabled default button: Enter in a field (for example "Add label") does not submit the form. *@
+			<button type="submit" disabled hidden aria-hidden="true"></button>
 			<DataAnnotationsValidator />
 
 			<MudDatePicker @bind-Date="_model.Date" For="@(() => _model.Date)" Label="Date"
@@ -15,6 +17,13 @@
 				<MudNumericField @bind-Value="_model.ActualValue" For="@(() => _model.ActualValue)"
 					Label="@(string.IsNullOrEmpty(Habit.TargetUnit) ? "Amount" : $"Amount ({Habit.TargetUnit})")"
 					HelperText="Optional" Min="0m" Format="0.##" HideSpinButtons="true" Class="mb-3" />
+			}
+
+			@if (Habit.UsesLabels)
+			{
+				<div class="mb-3">
+					<LabelsInput @bind-Labels="_model.Labels" Suggestions="_suggestions" />
+				</div>
 			}
 
 			<MudTextField @bind-Value="_model.Notes" For="@(() => _model.Notes)" Label="Notes"
@@ -44,13 +53,26 @@
 	public DateOnly? FixedDate { get; set; }
 
 	private readonly EntryForm _model = new();
+	private IReadOnlyList<string> _suggestions = [];
 	private string? _error;
 	private bool _busy;
 
-	protected override void OnInitialized()
+	protected override async Task OnInitializedAsync()
 	{
 		_model.Date = (FixedDate ?? LocalDate.Today).ToDateTime(TimeOnly.MinValue);
 		_model.ActualValue = Habit.TargetValue;
+
+		if (Habit.UsesLabels)
+		{
+			try
+			{
+				_suggestions = await Habits.GetLabelsAsync(Habit.Id);
+			}
+			catch (ApiException)
+			{
+				// Without suggestions, labels can still be typed.
+			}
+		}
 	}
 
 	private void Cancel() => MudDialog.Cancel();
@@ -66,7 +88,7 @@
 		try
 		{
 			var entry = await Habits.LogEntryAsync(Habit.Id,
-				new LogEntryRequest(DateOnly.FromDateTime(_model.Date!.Value), actualValue, notes));
+				new LogEntryRequest(DateOnly.FromDateTime(_model.Date!.Value), actualValue, notes, Habit.UsesLabels ? _model.Labels : null));
 			MudDialog.Close(DialogResult.Ok(entry));
 		}
 		catch (ApiException ex)
@@ -89,5 +111,7 @@
 
 		[MaxLength(500, ErrorMessage = "Notes cannot exceed 500 characters.")]
 		public string? Notes { get; set; }
+
+		public List<string> Labels { get; set; } = [];
 	}
 }

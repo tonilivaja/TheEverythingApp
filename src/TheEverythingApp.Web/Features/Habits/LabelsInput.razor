@@ -1,0 +1,77 @@
+@* Edits a list of free-text labels. Suggestions (labels used before) can be added with one click. *@
+<div>
+	@if (Labels.Count > 0)
+	{
+		<div class="d-flex flex-wrap gap-1 mb-1">
+			@foreach (var label in Labels)
+			{
+				<MudChip T="string" Color="Color.Primary" Size="Size.Small" OnClose="() => RemoveAsync(label)">@label</MudChip>
+			}
+		</div>
+	}
+
+	<div class="d-flex align-center gap-2">
+		<MudTextField T="string" @bind-Value="_newLabel" Label="Add label" Immediate="true" MaxLength="30"
+			OnKeyDown="OnKeyDownAsync" Disabled="Labels.Count >= MaxLabels" />
+		<MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="AddNewAsync" aria-label="Add label"
+			Disabled="string.IsNullOrWhiteSpace(_newLabel) || Labels.Count >= MaxLabels" />
+	</div>
+
+	@if (UnusedSuggestions.Any())
+	{
+		<div class="d-flex flex-wrap gap-1 mt-2">
+			@foreach (var suggestion in UnusedSuggestions)
+			{
+				<MudChip T="string" Variant="Variant.Outlined" Size="Size.Small" Icon="@Icons.Material.Filled.Add"
+					OnClick="() => AddAsync(suggestion)" Disabled="Labels.Count >= MaxLabels">@suggestion</MudChip>
+			}
+		</div>
+	}
+</div>
+
+@code {
+	// The API accepts at most 10 labels of up to 30 characters (LogEntryRequest, UpdateEntryRequest).
+	private const int MaxLabels = 10;
+
+	[Parameter]
+	public List<string> Labels { get; set; } = [];
+
+	[Parameter]
+	public EventCallback<List<string>> LabelsChanged { get; set; }
+
+	[Parameter]
+	public IReadOnlyList<string> Suggestions { get; set; } = [];
+
+	private string? _newLabel;
+
+	private IEnumerable<string> UnusedSuggestions =>
+		Suggestions.Where(s => !Labels.Contains(s, StringComparer.OrdinalIgnoreCase));
+
+	private async Task OnKeyDownAsync(KeyboardEventArgs e)
+	{
+		if (e.Key == "Enter")
+			await AddNewAsync();
+	}
+
+	private async Task AddNewAsync()
+	{
+		await AddAsync(_newLabel);
+		_newLabel = null;
+	}
+
+	private async Task AddAsync(string? label)
+	{
+		label = label?.Trim();
+		if (string.IsNullOrEmpty(label) || Labels.Count >= MaxLabels || Labels.Contains(label, StringComparer.OrdinalIgnoreCase))
+			return;
+
+		Labels = [.. Labels, label];
+		await LabelsChanged.InvokeAsync(Labels);
+	}
+
+	private async Task RemoveAsync(string label)
+	{
+		Labels = Labels.Where(l => l != label).ToList();
+		await LabelsChanged.InvokeAsync(Labels);
+	}
+}

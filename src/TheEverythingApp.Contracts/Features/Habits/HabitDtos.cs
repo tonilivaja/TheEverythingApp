@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TheEverythingApp.Contracts.Common;
 
 namespace TheEverythingApp.Contracts.Features.Habits;
 
@@ -17,7 +18,17 @@ public record CreateHabitRequest(
 	decimal? TargetValue,
 
 	[MaxLength(10, ErrorMessage = "Unit cannot exceed 10 characters.")]
-	string? TargetUnit);
+	string? TargetUnit,
+
+	// Applies to TargetValue for Quantified habits and to WeeklyGoalDays for Binary habits.
+	GoalDirection GoalDirection = GoalDirection.AtLeast,
+
+	// Binary habits only: how many days per week the habit should (AtLeast) or may (AtMost) be done.
+	[Range(1, 7, ErrorMessage = "Weekly goal must be between 1 and 7 days.")]
+	int? WeeklyGoalDays = null,
+
+	// Binary habits only: entries carry free-text labels, such as the type of training.
+	bool UsesLabels = false);
 
 public record UpdateHabitRequest(
 	[Required]
@@ -33,7 +44,14 @@ public record UpdateHabitRequest(
 	[MaxLength(10, ErrorMessage = "Unit cannot exceed 10 characters.")]
 	string? TargetUnit,
 
-	bool IsActive);
+	bool IsActive,
+
+	GoalDirection GoalDirection = GoalDirection.AtLeast,
+
+	[Range(1, 7, ErrorMessage = "Weekly goal must be between 1 and 7 days.")]
+	int? WeeklyGoalDays = null,
+
+	bool UsesLabels = false);
 
 public record LogEntryRequest(
 	[Required]
@@ -42,7 +60,23 @@ public record LogEntryRequest(
 	decimal? ActualValue,
 
 	[MaxLength(500, ErrorMessage = "Notes cannot exceed 500 characters.")]
-	string? Notes);
+	string? Notes,
+
+	// Stored only for habits with UsesLabels.
+	[MaxLength(10, ErrorMessage = "An entry can have at most 10 labels.")]
+	[ItemMaxLength(30, ErrorMessage = "A label cannot exceed 30 characters.")]
+	List<string>? Labels = null);
+
+// The date of an entry cannot be changed; delete the entry and log a new one.
+public record UpdateEntryRequest(
+	decimal? ActualValue,
+
+	[MaxLength(500, ErrorMessage = "Notes cannot exceed 500 characters.")]
+	string? Notes,
+
+	[MaxLength(10, ErrorMessage = "An entry can have at most 10 labels.")]
+	[ItemMaxLength(30, ErrorMessage = "A label cannot exceed 30 characters.")]
+	List<string>? Labels = null);
 
 public record HabitResponse(
 	int Id,
@@ -52,14 +86,18 @@ public record HabitResponse(
 	decimal? TargetValue,
 	string? TargetUnit,
 	bool IsActive,
-	DateTime CreatedAt);
+	DateTime CreatedAt,
+	GoalDirection GoalDirection,
+	int? WeeklyGoalDays,
+	bool UsesLabels);
 
 public record HabitEntryResponse(
 	int Id,
 	int HabitId,
 	DateOnly CompletedAt,
 	decimal? ActualValue,
-	string? Notes);
+	string? Notes,
+	IReadOnlyList<string> Labels);
 
 public record HabitStatsResponse(
 	int HabitId,

@@ -12,6 +12,9 @@ public class Habit
 	public string? TargetUnit { get; set; }
 	public bool IsActive { get; set; } = true;
 	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+	public GoalDirection GoalDirection { get; set; } = GoalDirection.AtLeast;
+	public int? WeeklyGoalDays { get; set; }
+	public bool UsesLabels { get; set; }
 
 	public ICollection<HabitEntry> Entries { get; set; } = [];
 }

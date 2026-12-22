@@ -47,7 +47,7 @@ Contracts → (nothing)
 
 | Layer | Responsibility |
 |---|---|
-| `Contracts` | Request and response records sent over HTTP, with their validation annotations, and the enums they use (`TrackingType`) |
+| `Contracts` | Request and response records sent over HTTP, with their validation annotations, and the enums they use (`TrackingType`, `GoalDirection`). `Contracts/Common/` has validation attributes the records share (`ItemMaxLengthAttribute`) |
 | `Application` | Entities, internal records such as `LoginResult`, service interfaces, config models |
 | `Infrastructure` | Service implementations, EF Core DbContext, migrations, EF configs, JWT, BCrypt |
 | `WebAPI` | Controllers, Program.cs, middleware config, HTTP concern only. Serves the `Web` files |
@@ -159,6 +159,7 @@ TheEverythingApp.Web/
 │       ├── HabitDetailsPage.razor # /habits/{id}
 │       ├── HabitDialog.razor      # Create and edit
 │       ├── EntryDialog.razor      # Log an entry
+│       ├── LabelsInput.razor      # Free-text labels with suggestions
 │       ├── StatTile.razor         # One stat on the details page
 │       ├── HabitActions.cs        # Delete confirmation shared by both pages
 │       └── HabitText.cs           # Display formats: target, amount, date, percent

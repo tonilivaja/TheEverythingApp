@@ -35,6 +35,16 @@ public class HabitConfiguration : IEntityTypeConfiguration<Habit>
 		builder.Property(h => h.CreatedAt)
 			.IsRequired();
 
+		builder.Property(h => h.GoalDirection)
+			.IsRequired()
+			.HasMaxLength(10)
+			.HasConversion<string>()
+			.HasDefaultValue(GoalDirection.AtLeast)
+			.HasSentinel((GoalDirection)(-1));
+
+		builder.Property(h => h.UsesLabels)
+			.IsRequired();
+
 		builder.HasMany(h => h.Entries)
 			.WithOne(e => e.Habit)
 			.HasForeignKey(e => e.HabitId)

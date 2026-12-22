@@ -3,8 +3,9 @@
 ## Priority Order (as discussed)
 
 1. **Habits** ✅ — done
-2. **Frontend (Blazor)** ✅ — done 2026-12-22 for the implemented features; see [Status](#status) below. Deployment to Azure is next
-3. **Tests** — unit + integration test projects (tests/ folder, empty)
+2. **Frontend (Blazor)** ✅ — done 2026-12-22 for the implemented features; see [Status](#status) below
+3. **Habits month view** — in progress; see [Habits month view](#habits-month-view) below. Then the visual theme, then deployment to Azure
+4. **Tests** — unit + integration test projects (tests/ folder, empty)
 
 ## Frontend (Blazor)
 
@@ -58,7 +59,40 @@ On 2026-12-01 the owner decided to build the frontend with Blazor and removed th
 Everything the removed React client had is built, plus what the API supported but React did not (see [features.md](./features.md#frontend)). Still open:
 
 - The page title in the top bar. The top bar shows the app name
-- Editing an entry. The API has no endpoint for it; today an entry is deleted and logged again
+- Editing an entry. The API endpoint exists (2026-12-22); the month view adds it to the app
+
+## Habits month view
+
+Decided 2026-12-22. The owner tracks habits in an Excel file: one tab per month, one row per day, one column per habit, and after every 7 day rows a summary row that is green or red. The app gets the same view. Starting fresh on 2027-01-01; no import of the Excel history.
+
+### Status
+
+| Step | State |
+|---|---|
+| 1. Backend: goal direction, weekly goal days, labels on entries, migration `AddHabitGoalsAndLabels`, `GET /api/habits/entries`, `GET .../labels`, `PUT .../entries/{entryId}`; goal and label fields in the habit and entry dialogs | Done 2026-12-22 (migration created, not applied to the owner's database) |
+| 2. Month page: week tables, ‹ › navigation, cell editing, colored summary row | Not started |
+| 3. Visual theme for the whole app | Not started |
+
+### Goal types (from the owner's habits)
+
+| Example | Type | Entry per day | Weekly summary | Green when |
+|---|---|---|---|---|
+| Calories | Quantified, at most 2,200 | Number | Average per day | Average ≤ target |
+| Steps | Quantified, at least 10,000 | Number | Average per day | Average ≥ target |
+| Training | Binary with labels, at least 4 days | Labels such as "Push", "Legs" | Days done, "4/7" | Days ≥ goal |
+| Supplements | Binary with labels, at least 5 days | Several labels per day | Days done, "5/7" | Days ≥ goal |
+
+Average and total are enough for now; no "number of days reaching a daily goal" type.
+
+### Rules
+
+- Weeks run Monday to Sunday. A week belongs to the month in which its Monday falls, including the days that are in the next month. Example: the week of Monday 2026-12-28 belongs to December, including 2027-01-01 to 2027-01-03; December 2026 starts with the week of Monday 2026-12-07, because 2026-12-01 to 2026-12-06 belong to November's last week
+- Binary: a day without an entry counts as not done. The summary is the number of days done out of 7
+- Quantified: the summary of a week is shown only when all 7 days have a value. Until then it shows how many days are missing. A day with nothing to report is entered as 0
+- The current week is neutral (no color). It turns green early when the result can no longer change to red: an "at least" Binary habit that has reached its goal. An "at most" Binary habit that is already over its limit turns red early
+- Finished weeks are green or red. A habit without a goal shows the summary without a color
+- The page has ‹ › buttons for the previous and next month. On the iPhone the table scrolls sideways with the day column fixed; the owner has 5 to 10 habits
+- The current Habits list page stays for creating, editing and deleting habits and for the streak statistics, unless the owner decides otherwise when the month page exists
 
 ## Planned Feature Domains
 

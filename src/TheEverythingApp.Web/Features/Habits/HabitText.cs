@@ -4,14 +4,28 @@ namespace TheEverythingApp.Web.Features.Habits;
 
 public static class HabitText
 {
-	// For example "5 km". Null for a Binary habit or a Quantified habit without a target.
-	public static string? Target(HabitResponse habit) =>
-		habit.TrackingType == TrackingType.Quantified && (habit.TargetValue.HasValue || !string.IsNullOrEmpty(habit.TargetUnit))
-			? $"{habit.TargetValue:0.##} {habit.TargetUnit}".Trim()
-			: null;
+	// For example "At least 10000 steps per day" or "At most 2 days per week". Null when the habit has no goal.
+	public static string? Goal(HabitResponse habit)
+	{
+		var direction = habit.GoalDirection == GoalDirection.AtMost ? "At most" : "At least";
+
+		if (habit.TrackingType == TrackingType.Quantified)
+			return habit.TargetValue.HasValue ? $"{direction} {Value(habit.TargetValue, habit)} per day" : null;
+
+		return habit.WeeklyGoalDays is { } days ? $"{direction} {days} {(days == 1 ? "day" : "days")} per week" : null;
+	}
 
 	public static string Value(decimal? value, HabitResponse habit) =>
 		value.HasValue ? $"{value:0.##} {habit.TargetUnit}".Trim() : "";
+
+	// Amount, labels and notes of an entry, separated by " · ". Empty when the entry has none of them.
+	public static string EntrySummary(HabitEntryResponse entry, HabitResponse habit) =>
+		string.Join(" · ", new[]
+		{
+			Value(entry.ActualValue, habit),
+			string.Join(", ", entry.Labels),
+			entry.Notes ?? ""
+		}.Where(part => part.Length > 0));
 
 	public static string Date(DateOnly date) => date.ToString("ddd d MMM yyyy");
 

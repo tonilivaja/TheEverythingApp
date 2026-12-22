@@ -28,12 +28,32 @@
 
 			@if (_model.TrackingType == TrackingType.Quantified)
 			{
+				<MudText Typo="Typo.subtitle2" Class="mt-2">Daily goal</MudText>
 				<div class="d-flex gap-3 mb-3">
+					<MudSelect T="GoalDirection" @bind-Value="_model.GoalDirection" Label="Goal" Style="min-width: 110px">
+						<MudSelectItem Value="GoalDirection.AtLeast">At least</MudSelectItem>
+						<MudSelectItem Value="GoalDirection.AtMost">At most</MudSelectItem>
+					</MudSelect>
 					<MudNumericField @bind-Value="_model.TargetValue" For="@(() => _model.TargetValue)" Label="Target"
 						Min="0m" Format="0.##" HideSpinButtons="true" />
 					<MudTextField @bind-Value="_model.TargetUnit" For="@(() => _model.TargetUnit)" Label="Unit"
 						HelperText="Up to 10 characters" />
 				</div>
+				<MudText Typo="Typo.caption" Class="d-block mb-3">The weekly summary compares the average per day with the target.</MudText>
+			}
+			else
+			{
+				<MudText Typo="Typo.subtitle2" Class="mt-2">Weekly goal</MudText>
+				<div class="d-flex gap-3 mb-1">
+					<MudSelect T="GoalDirection" @bind-Value="_model.GoalDirection" Label="Goal" Style="min-width: 110px">
+						<MudSelectItem Value="GoalDirection.AtLeast">At least</MudSelectItem>
+						<MudSelectItem Value="GoalDirection.AtMost">At most</MudSelectItem>
+					</MudSelect>
+					<MudNumericField @bind-Value="_model.WeeklyGoalDays" For="@(() => _model.WeeklyGoalDays)" Label="Days per week"
+						HelperText="Optional, 1 to 7" Min="1" Max="7" />
+				</div>
+				<MudSwitch T="bool" @bind-Value="_model.UsesLabels" Label="Record labels" Color="Color.Primary" />
+				<MudText Typo="Typo.caption" Class="d-block mb-3">For example the type of training or the supplements taken. A day with an entry counts as done; the labels describe it.</MudText>
 			}
 
 			@if (Habit is not null)
@@ -77,7 +97,10 @@
 				TrackingType = Habit.TrackingType,
 				TargetValue = Habit.TargetValue,
 				TargetUnit = Habit.TargetUnit,
-				IsActive = Habit.IsActive
+				IsActive = Habit.IsActive,
+				GoalDirection = Habit.GoalDirection,
+				WeeklyGoalDays = Habit.WeeklyGoalDays,
+				UsesLabels = Habit.UsesLabels
 			};
 		}
 	}
@@ -93,12 +116,16 @@
 		var description = string.IsNullOrWhiteSpace(_model.Description) ? null : _model.Description.Trim();
 		var targetValue = quantified ? _model.TargetValue : null;
 		var targetUnit = quantified && !string.IsNullOrWhiteSpace(_model.TargetUnit) ? _model.TargetUnit.Trim() : null;
+		var weeklyGoalDays = quantified ? null : _model.WeeklyGoalDays;
+		var usesLabels = !quantified && _model.UsesLabels;
 
 		try
 		{
 			var saved = Habit is null
-				? await Habits.CreateAsync(new CreateHabitRequest(_model.Name.Trim(), description, _model.TrackingType, targetValue, targetUnit))
-				: await Habits.UpdateAsync(Habit.Id, new UpdateHabitRequest(_model.Name.Trim(), description, targetValue, targetUnit, _model.IsActive));
+				? await Habits.CreateAsync(new CreateHabitRequest(_model.Name.Trim(), description, _model.TrackingType,
+					targetValue, targetUnit, _model.GoalDirection, weeklyGoalDays, usesLabels))
+				: await Habits.UpdateAsync(Habit.Id, new UpdateHabitRequest(_model.Name.Trim(), description,
+					targetValue, targetUnit, _model.IsActive, _model.GoalDirection, weeklyGoalDays, usesLabels));
 
 			MudDialog.Close(DialogResult.Ok(saved));
 		}
@@ -131,5 +158,12 @@
 		public string? TargetUnit { get; set; }
 
 		public bool IsActive { get; set; } = true;
+
+		public GoalDirection GoalDirection { get; set; } = GoalDirection.AtLeast;
+
+		[Range(1, 7, ErrorMessage = "Weekly goal must be between 1 and 7 days.")]
+		public int? WeeklyGoalDays { get; set; }
+
+		public bool UsesLabels { get; set; }
 	}
 }

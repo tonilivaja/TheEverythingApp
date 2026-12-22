@@ -51,13 +51,14 @@ Implementation: `CookieAuthenticationStateProvider` and `SessionExpiredHandler` 
 In `Web/Features/Habits/`. All API calls go through `HabitsClient`. "Today" is always the device's local date (`LocalDate.Today`), sent as `today` to the stats endpoints.
 
 - `/habits` (`HabitsPage`): loads `GET /api/habits` and `GET /api/habits/stats` in parallel and shows one card per habit, sorted by name, inactive habits last
-  - A checkbox per habit for "done today". Checking a Binary habit logs an entry for today at once. Checking a Quantified habit opens the entry dialog with today's date fixed and the amount filled in with the target. Unchecking deletes today's entry (its id comes from `TodayEntry` in the stats). Inactive habits have the checkbox disabled
-  - The card shows the name (a link to the details page), the description, the target, today's amount and notes, and the stats: current and longest streak, total, and the 7-day and 30-day completion rates
+  - A checkbox per habit for "done today". Checking a Binary habit without labels logs an entry for today at once. Checking a Quantified habit or a habit with labels opens the entry dialog with today's date fixed and the amount filled in with the target. Unchecking deletes today's entry (its id comes from `TodayEntry` in the stats). Inactive habits have the checkbox disabled
+  - The card shows the name (a link to the details page), the description, the goal (for example "At least 4 days per week"), today's amount, labels and notes, and the stats: current and longest streak, total, and the 7-day and 30-day completion rates
   - A menu per habit: Log entry (any date up to today), Details and history, Edit, Delete
   - "Show inactive" switch (`includeInactive=true`), and a "New habit" button
-- `/habits/{id}` (`HabitDetailsPage`): the habit's tracking type, target, description and creation date; six stat tiles; the entry history (newest first) with optional From and To dates; buttons for Log entry, Edit and Delete. Each entry can be deleted after a confirmation. Entries cannot be edited, because the API has no endpoint for it; the page says to delete and log again. A habit that does not exist shows "This habit does not exist."
-- `HabitDialog`: create or edit. Name (2 to 25), description (up to 50), tracking type (only when creating; shown read-only when editing), target value and unit (up to 10, only for Quantified), and Active (only when editing). For a Binary habit it sends no target
-- `EntryDialog`: date (up to today), amount (only for Quantified), notes (up to 500). A duplicate date (`409`) shows "There is already an entry for {date}. A habit has at most one entry per day.", with the date in the app's display format
+- `/habits/{id}` (`HabitDetailsPage`): the habit's tracking type, goal, description and creation date; six stat tiles; the entry history (newest first, with a Labels column for habits with labels) with optional From and To dates; buttons for Log entry, Edit and Delete. Each entry can be deleted after a confirmation. Entries cannot be edited in the app yet (the API has `PUT .../entries/{entryId}` since 2026-12-22; the month view will use it); the page says to delete and log again. A habit that does not exist shows "This habit does not exist."
+- `HabitDialog`: create or edit. Name (2 to 25), description (up to 50), tracking type (only when creating; shown read-only when editing), for Quantified a daily goal (At least / At most, target value, unit up to 10), for Binary a weekly goal (At least / At most, 1 to 7 days, optional) and "Record labels", and Active (only when editing). It always sends all goal fields, because `PUT` replaces them
+- `EntryDialog`: date (up to today), amount (only for Quantified), labels (only for habits with labels, with `LabelsInput`), notes (up to 500). A duplicate date (`409`) shows "There is already an entry for {date}. A habit has at most one entry per day.", with the date in the app's display format
+- `LabelsInput`: selected labels as chips (click × to remove), a text field to add a new one (Enter or +), and the labels used before (`GET .../labels`) as chips to add with one click. At most 10 labels of up to 30 characters. The entry dialog has a disabled hidden submit button, so Enter in the label field does not submit the form
 - Deleting a habit asks for confirmation and suggests setting it inactive instead, to keep the history
 - Errors from the API are shown in the dialog that caused them, or as a snackbar
 
@@ -68,8 +69,17 @@ In `Web/Features/Habits/`. All API calls go through `HabitsClient`. "Today" is a
 General-purpose habit tracking. Supports binary (did/didn't) and quantified (how much) habits. No reminders stored in DB — overdue habits surfaced in UI.
 
 **Entities:**
-- `Habit` — `Id (private set)`, `Name`, `Description?`, `TrackingType`, `TargetValue?`, `TargetUnit?`, `IsActive`, `CreatedAt`
-- `HabitEntry` — `Id (private set)`, `HabitId`, `CompletedAt (DateOnly)`, `ActualValue?`, `Notes?`
+- `Habit` — `Id (private set)`, `Name`, `Description?`, `TrackingType`, `TargetValue?`, `TargetUnit?`, `IsActive`, `CreatedAt`, `GoalDirection`, `WeeklyGoalDays?`, `UsesLabels`
+- `HabitEntry` — `Id (private set)`, `HabitId`, `CompletedAt (DateOnly)`, `ActualValue?`, `Notes?`, `Labels` (`List<string>`, PostgreSQL `text[]`, empty when not used)
+- `GoalDirection` enum (`Contracts`) — `AtLeast`, `AtMost`. In JSON a number (`0`, `1`); in the database a string
+
+**Goals and labels:**
+- Quantified: the goal is `TargetValue` per day, `GoalDirection` says whether it is a minimum (steps) or a maximum (calories)
+- Binary: the goal is `WeeklyGoalDays` (1 to 7, optional) days per week, as a minimum or a maximum
+- `UsesLabels` (Binary only): entries carry free-text labels, for example the type of training or the supplements taken. An entry counts as done with or without labels; the labels describe it
+- The service enforces the type rules on create and update: a Quantified habit stores no `WeeklyGoalDays` and `UsesLabels = false`; a Binary habit stores no target. Entries of a habit without `UsesLabels` store no labels
+- Labels are trimmed; empty labels and duplicates that differ only in case are dropped. At most 10 labels of up to 30 characters (`[MaxLength]` and `[ItemMaxLength]` from `Contracts/Common`, `400` otherwise)
+- `CreateHabitRequest` and `UpdateHabitRequest` have defaults for the three new fields (`AtLeast`, `null`, `false`), so older callers still work. `PUT` replaces all fields, so a caller that leaves them out resets them
 - `TrackingType` enum — `Binary`, `Quantified`. It is in `Contracts`, because the DTOs use it. In JSON it is a number (`0` = `Binary`, `1` = `Quantified`); in the database it is stored as a string
 
 **EF Constraints:**
@@ -87,8 +97,11 @@ General-purpose habit tracking. Supports binary (did/didn't) and quantified (how
 | PUT | `/api/habits/{id}` | Yes | Update habit (TrackingType cannot be changed). For a Binary habit, `TargetValue` and `TargetUnit` are ignored and stored as null, as on create |
 | DELETE | `/api/habits/{id}` | Yes | Delete habit + all entries (cascade) |
 | POST | `/api/habits/{id}/entries` | Yes | Log a completion for a date. `404` if the habit does not exist; `409` with `{ message }` (date as `yyyy-MM-dd`) if the date already has an entry |
+| PUT | `/api/habits/{id}/entries/{entryId}` | Yes | Change an entry's `ActualValue`, `Notes` and `Labels` (`UpdateEntryRequest`); the date cannot be changed. `404` if the habit or the entry does not exist |
 | DELETE | `/api/habits/{id}/entries/{entryId}` | Yes | Remove a log entry |
 | GET | `/api/habits/{id}/entries` | Yes | List entries (`?from=&to=` date filters) |
+| GET | `/api/habits/entries?from=&to=` | Yes | Entries of all habits in the range, both dates included, sorted by date and habit. Both dates required, at most 366 days apart, `400` otherwise. For the month view |
+| GET | `/api/habits/{id}/labels` | Yes | Labels used in the habit's entries, most used first, then by name. `404` if the habit does not exist |
 | GET | `/api/habits/stats` | Yes | Stats for all active habits in one call (`?includeInactive=true` for all, `?today=YYYY-MM-DD`), sorted by name |
 | GET | `/api/habits/{id}/stats` | Yes | Stats: streak, completion rates, total (`?today=YYYY-MM-DD` sets the reference date) |
 
@@ -108,3 +121,4 @@ General-purpose habit tracking. Supports binary (did/didn't) and quantified (how
 - `InitialCreate` — empty initial migration
 - `AddUsers` — users table
 - `AddHabits` — habits + habit_entries tables with unique index
+- `AddHabitGoalsAndLabels` (2026-12-22) — `Habits.GoalDirection` (existing rows `AtLeast`), `Habits.WeeklyGoalDays`, `Habits.UsesLabels`, `HabitEntries.Labels` (existing rows `{}`)

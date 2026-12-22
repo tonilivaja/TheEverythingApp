@@ -37,9 +37,9 @@ else
 		{
 			<MudChip T="string" Size="Size.Small">Inactive</MudChip>
 		}
-		@if (HabitText.Target(_habit) is { } target)
+		@if (HabitText.Goal(_habit) is { } goal)
 		{
-			<MudChip T="string" Size="Size.Small">Target: @target</MudChip>
+			<MudChip T="string" Size="Size.Small">Goal: @goal</MudChip>
 		}
 	</div>
 	@if (!string.IsNullOrEmpty(_habit.Description))
@@ -80,6 +80,10 @@ else
 				{
 					<MudTh>Amount</MudTh>
 				}
+				@if (_habit.UsesLabels)
+				{
+					<MudTh>Labels</MudTh>
+				}
 				<MudTh>Notes</MudTh>
 				<MudTh></MudTh>
 			</HeaderContent>
@@ -88,6 +92,10 @@ else
 				@if (_habit.TrackingType == TrackingType.Quantified)
 				{
 					<MudTd DataLabel="Amount">@HabitText.Value(context.ActualValue, _habit)</MudTd>
+				}
+				@if (_habit.UsesLabels)
+				{
+					<MudTd DataLabel="Labels">@string.Join(", ", context.Labels)</MudTd>
 				}
 				<MudTd DataLabel="Notes" Style="white-space: pre-wrap">@context.Notes</MudTd>
 				<MudTd Style="text-align: right">

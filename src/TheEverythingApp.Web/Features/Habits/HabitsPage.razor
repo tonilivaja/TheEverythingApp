@@ -53,15 +53,13 @@ else
 						{
 							<MudText Typo="Typo.body2" Class="mud-text-secondary">@habit.Description</MudText>
 						}
-						@if (HabitText.Target(habit) is { } target)
+						@if (HabitText.Goal(habit) is { } goal)
 						{
-							<MudText Typo="Typo.body2">Target: @target</MudText>
+							<MudText Typo="Typo.body2">Goal: @goal</MudText>
 						}
-						@if (stats.TodayEntry is { } todayEntry && (todayEntry.ActualValue.HasValue || !string.IsNullOrEmpty(todayEntry.Notes)))
+						@if (stats.TodayEntry is { } todayEntry && HabitText.EntrySummary(todayEntry, habit) is { Length: > 0 } todaySummary)
 						{
-							<MudText Typo="Typo.body2">
-								Today: @HabitText.Value(todayEntry.ActualValue, habit)@(todayEntry.ActualValue.HasValue && !string.IsNullOrEmpty(todayEntry.Notes) ? " · " : "")@todayEntry.Notes
-							</MudText>
+							<MudText Typo="Typo.body2">Today: @todaySummary</MudText>
 						}
 						<MudText Typo="Typo.caption" Class="d-block mt-1">
 							Streak @stats.CurrentStreak (best @stats.LongestStreak) · @stats.TotalCompletions total ·
@@ -131,9 +129,9 @@ else
 			{
 				await Habits.DeleteEntryAsync(habit.Id, entry.Id);
 			}
-			else if (habit.TrackingType == TrackingType.Quantified)
+			else if (habit.TrackingType == TrackingType.Quantified || habit.UsesLabels)
 			{
-				// A Quantified habit asks for the amount; the dialog fills in the target.
+				// A Quantified habit asks for the amount (the dialog fills in the target), a habit with labels for the labels.
 				if (!await ShowEntryDialogAsync(habit, LocalDate.Today))
 					return;
 			}

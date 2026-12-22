@@ -19,6 +19,11 @@ public class HabitEntryConfiguration : IEntityTypeConfiguration<HabitEntry>
 		builder.Property(e => e.Notes)
 			.HasMaxLength(500);
 
+		// PostgreSQL text[]; existing rows get an empty array.
+		builder.Property(e => e.Labels)
+			.IsRequired()
+			.HasDefaultValueSql("'{}'::text[]");
+
 		// Prevent duplicate entries for the same habit on the same day
 		builder.HasIndex(e => new { e.HabitId, e.CompletedAt })
 			.IsUnique();

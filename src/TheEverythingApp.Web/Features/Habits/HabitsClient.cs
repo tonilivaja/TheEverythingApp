@@ -51,6 +51,12 @@ public class HabitsClient
 		return (await response.Content.ReadFromJsonAsync<HabitEntryResponse>())!;
 	}
 
+	public async Task<HabitEntryResponse> UpdateEntryAsync(int habitId, int entryId, UpdateEntryRequest request)
+	{
+		var response = await SendAsync(() => _http.PutAsJsonAsync($"api/habits/{habitId}/entries/{entryId}", request));
+		return (await response.Content.ReadFromJsonAsync<HabitEntryResponse>())!;
+	}
+
 	public Task DeleteEntryAsync(int habitId, int entryId) =>
 		SendAsync(() => _http.DeleteAsync($"api/habits/{habitId}/entries/{entryId}"));
 
@@ -65,6 +71,14 @@ public class HabitsClient
 		var url = $"api/habits/{habitId}/entries" + (query.Count > 0 ? "?" + string.Join("&", query) : "");
 		return GetAsync<List<HabitEntryResponse>>(url);
 	}
+
+	// Entries of all habits from 'from' to 'to', both included.
+	public Task<List<HabitEntryResponse>> GetAllEntriesAsync(DateOnly from, DateOnly to) =>
+		GetAsync<List<HabitEntryResponse>>($"api/habits/entries?from={LocalDate.ToQuery(from)}&to={LocalDate.ToQuery(to)}");
+
+	// Labels used before in the habit's entries, most used first.
+	public Task<List<string>> GetLabelsAsync(int habitId) =>
+		GetAsync<List<string>>($"api/habits/{habitId}/labels");
 
 	public Task<List<HabitStatsResponse>> GetAllStatsAsync(bool includeInactive) =>
 		GetAsync<List<HabitStatsResponse>>($"api/habits/stats?includeInactive={includeInactive}&today={LocalDate.ToQuery(LocalDate.Today)}");

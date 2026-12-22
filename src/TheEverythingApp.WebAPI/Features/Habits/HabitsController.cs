@@ -70,6 +70,13 @@ public class HabitsController : ControllerBase
 		}
 	}
 
+	[HttpPut("{id:int}/entries/{entryId:int}")]
+	public async Task<IActionResult> UpdateEntry(int id, int entryId, UpdateEntryRequest request)
+	{
+		var entry = await _habitService.UpdateEntryAsync(id, entryId, request);
+		return entry is null ? NotFound() : Ok(entry);
+	}
+
 	[HttpDelete("{id:int}/entries/{entryId:int}")]
 	public async Task<IActionResult> DeleteEntry(int id, int entryId)
 	{
@@ -85,6 +92,28 @@ public class HabitsController : ControllerBase
 	{
 		var entries = await _habitService.GetEntriesAsync(id, from, to);
 		return Ok(entries);
+	}
+
+	// Entries of all habits in a date range (both dates included), for the month view.
+	[HttpGet("entries")]
+	public async Task<IActionResult> GetAllEntries([FromQuery] DateOnly? from, [FromQuery] DateOnly? to)
+	{
+		if (from is null || to is null)
+			return BadRequest(new { message = "Both 'from' and 'to' are required." });
+		if (to < from)
+			return BadRequest(new { message = "'to' cannot be before 'from'." });
+		if (to.Value.DayNumber - from.Value.DayNumber > 366)
+			return BadRequest(new { message = "The date range cannot be longer than 366 days." });
+
+		var entries = await _habitService.GetAllEntriesAsync(from.Value, to.Value);
+		return Ok(entries);
+	}
+
+	[HttpGet("{id:int}/labels")]
+	public async Task<IActionResult> GetLabels(int id)
+	{
+		var labels = await _habitService.GetLabelsAsync(id);
+		return labels is null ? NotFound() : Ok(labels);
 	}
 
 	// ── STATISTICS ────────────────────────────────────────────────────────────

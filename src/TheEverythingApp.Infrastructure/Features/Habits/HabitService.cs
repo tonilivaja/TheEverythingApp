@@ -42,13 +42,18 @@ public class HabitService : IHabitService
 
 	public async Task<HabitResponse> CreateAsync(CreateHabitRequest request)
 	{
+		var quantified = request.TrackingType == TrackingType.Quantified;
+
 		var habit = new Habit
 		{
 			Name = request.Name,
 			Description = request.Description,
 			TrackingType = request.TrackingType,
-			TargetValue = request.TrackingType == TrackingType.Quantified ? request.TargetValue : null,
-			TargetUnit = request.TrackingType == TrackingType.Quantified ? request.TargetUnit : null
+			TargetValue = quantified ? request.TargetValue : null,
+			TargetUnit = quantified ? request.TargetUnit : null,
+			GoalDirection = request.GoalDirection,
+			WeeklyGoalDays = quantified ? null : request.WeeklyGoalDays,
+			UsesLabels = !quantified && request.UsesLabels
 		};
 
 		_context.Habits.Add(habit);
@@ -71,6 +76,9 @@ public class HabitService : IHabitService
 		habit.TargetValue = quantified ? request.TargetValue : null;
 		habit.TargetUnit = quantified ? request.TargetUnit : null;
 		habit.IsActive = request.IsActive;
+		habit.GoalDirection = request.GoalDirection;
+		habit.WeeklyGoalDays = quantified ? null : request.WeeklyGoalDays;
+		habit.UsesLabels = !quantified && request.UsesLabels;
 
 		await _context.SaveChangesAsync();
 
@@ -94,8 +102,10 @@ public class HabitService : IHabitService
 
 	public async Task<HabitEntryResponse?> LogEntryAsync(int habitId, LogEntryRequest request)
 	{
-		var exists = await _context.Habits.AnyAsync(h => h.Id == habitId);
-		if (!exists)
+		var habit = await _context.Habits
+			.AsNoTracking()
+			.SingleOrDefaultAsync(h => h.Id == habitId);
+		if (habit is null)
 			return null;
 
 		var alreadyLogged = await _context.HabitEntries
@@ -110,10 +120,29 @@ public class HabitService : IHabitService
 			HabitId = habitId,
 			CompletedAt = request.CompletedAt,
 			ActualValue = request.ActualValue,
-			Notes = request.Notes
+			Notes = request.Notes,
+			Labels = habit.UsesLabels ? NormalizeLabels(request.Labels) : []
 		};
 
 		_context.HabitEntries.Add(entry);
+		await _context.SaveChangesAsync();
+
+		return ToEntryResponse(entry);
+	}
+
+	public async Task<HabitEntryResponse?> UpdateEntryAsync(int habitId, int entryId, UpdateEntryRequest request)
+	{
+		var entry = await _context.HabitEntries
+			.Include(e => e.Habit)
+			.SingleOrDefaultAsync(e => e.Id == entryId && e.HabitId == habitId);
+
+		if (entry is null)
+			return null;
+
+		entry.ActualValue = request.ActualValue;
+		entry.Notes = request.Notes;
+		entry.Labels = entry.Habit.UsesLabels ? NormalizeLabels(request.Labels) : [];
+
 		await _context.SaveChangesAsync();
 
 		return ToEntryResponse(entry);
@@ -151,6 +180,38 @@ public class HabitService : IHabitService
 			.ToListAsync();
 
 		return entries.Select(ToEntryResponse);
+	}
+
+	public async Task<IEnumerable<HabitEntryResponse>> GetAllEntriesAsync(DateOnly from, DateOnly to)
+	{
+		var entries = await _context.HabitEntries
+			.AsNoTracking()
+			.Where(e => e.CompletedAt >= from && e.CompletedAt <= to)
+			.OrderBy(e => e.CompletedAt)
+			.ThenBy(e => e.HabitId)
+			.ToListAsync();
+
+		return entries.Select(ToEntryResponse);
+	}
+
+	public async Task<IEnumerable<string>?> GetLabelsAsync(int habitId)
+	{
+		var exists = await _context.Habits.AnyAsync(h => h.Id == habitId);
+		if (!exists)
+			return null;
+
+		var labelLists = await _context.HabitEntries
+			.AsNoTracking()
+			.Where(e => e.HabitId == habitId)
+			.Select(e => e.Labels)
+			.ToListAsync();
+
+		return labelLists
+			.SelectMany(labels => labels)
+			.GroupBy(label => label, StringComparer.OrdinalIgnoreCase)
+			.OrderByDescending(group => group.Count())
+			.ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+			.Select(group => group.First());
 	}
 
 	// ── STATISTICS ────────────────────────────────────────────────────────────
@@ -285,10 +346,19 @@ public class HabitService : IHabitService
 		return Math.Round((double)count / days * 100, 1);
 	}
 
+	// Trims the labels, drops empty ones and removes duplicates that differ only in case.
+	private static List<string> NormalizeLabels(IEnumerable<string>? labels) =>
+		(labels ?? [])
+			.Select(label => label.Trim())
+			.Where(label => label.Length > 0)
+			.Distinct(StringComparer.OrdinalIgnoreCase)
+			.ToList();
+
 	private static HabitResponse ToResponse(Habit h) => new(
 		h.Id, h.Name, h.Description, h.TrackingType,
-		h.TargetValue, h.TargetUnit, h.IsActive, h.CreatedAt);
+		h.TargetValue, h.TargetUnit, h.IsActive, h.CreatedAt,
+		h.GoalDirection, h.WeeklyGoalDays, h.UsesLabels);
 
 	private static HabitEntryResponse ToEntryResponse(HabitEntry e) => new(
-		e.Id, e.HabitId, e.CompletedAt, e.ActualValue, e.Notes);
+		e.Id, e.HabitId, e.CompletedAt, e.ActualValue, e.Notes, e.Labels);
 }
