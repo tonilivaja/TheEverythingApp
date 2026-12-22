@@ -1,0 +1,123 @@
+@using System.ComponentModel.DataAnnotations
+@inject WorkoutsClient Workouts
+
+@* Creates a workout type when Type is null, otherwise edits it. Closes with the saved WorkoutTypeResponse. *@
+<MudDialog>
+	<DialogContent>
+		<EditForm id="workout-type-form" Model="_model" OnValidSubmit="SaveAsync">
+			<DataAnnotationsValidator />
+
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Name" For="@(() => _model.Name)" Label="Name"
+				HelperText="2 to 40 characters, for example Gym push power" AutoFocus="true" Class="mb-3" />
+
+			<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="WorkoutKind" @bind-Value="_model.Kind" Label="Kind" Class="mb-3">
+				@foreach (var kind in Enum.GetValues<WorkoutKind>())
+				{
+					<MudSelectItem Value="kind">@WorkoutText.Kind(kind)</MudSelectItem>
+				}
+			</MudSelect>
+
+			<MudText Typo="Typo.subtitle2">Muscle groups</MudText>
+			<MudText Typo="Typo.caption" Class="d-block mud-text-secondary">Optional. The statistics count how often each muscle group was trained.</MudText>
+			<div class="muscle-grid mb-3">
+				@foreach (var muscle in Enum.GetValues<MuscleGroup>())
+				{
+					<MudCheckBox T="bool" Value="_model.Muscles.Contains(muscle)" ValueChanged="on => Toggle(muscle, on)"
+						Label="@WorkoutText.Muscle(muscle)" Color="Color.Primary" Dense="true" />
+				}
+			</div>
+
+			@if (Type is not null)
+			{
+				<MudSwitch T="bool" @bind-Value="_model.IsActive" Label="Active" Color="Color.Primary" />
+				<MudText Typo="Typo.caption" Class="d-block mb-3">Inactive types cannot be chosen for new workouts. Their workouts stay in the log and the statistics.</MudText>
+			}
+
+			@if (_error is not null)
+			{
+				<MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+			}
+		</EditForm>
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="Cancel">Cancel</MudButton>
+		<MudButton ButtonType="ButtonType.Submit" form="workout-type-form" Variant="Variant.Filled" Color="Color.Primary"
+			Disabled="_busy">Save</MudButton>
+	</DialogActions>
+</MudDialog>
+
+@code {
+	[CascadingParameter]
+	private IMudDialogInstance MudDialog { get; set; } = null!;
+
+	[Parameter]
+	public WorkoutTypeResponse? Type { get; set; }
+
+	private TypeForm _model = new();
+	private string? _error;
+	private bool _busy;
+
+	protected override void OnInitialized()
+	{
+		if (Type is not null)
+		{
+			_model = new TypeForm
+			{
+				Name = Type.Name,
+				Kind = Type.Kind,
+				Muscles = Type.MuscleGroups.ToHashSet(),
+				IsActive = Type.IsActive
+			};
+		}
+	}
+
+	private void Toggle(MuscleGroup muscle, bool on)
+	{
+		if (on)
+			_model.Muscles.Add(muscle);
+		else
+			_model.Muscles.Remove(muscle);
+	}
+
+	private void Cancel() => MudDialog.Cancel();
+
+	private async Task SaveAsync()
+	{
+		_busy = true;
+		_error = null;
+		var name = _model.Name.Trim();
+		var muscles = _model.Muscles.Order().ToList();
+
+		try
+		{
+			var saved = Type is null
+				? await Workouts.CreateTypeAsync(new CreateWorkoutTypeRequest(name, _model.Kind, muscles))
+				: await Workouts.UpdateTypeAsync(Type.Id, new UpdateWorkoutTypeRequest(name, _model.Kind, muscles, _model.IsActive));
+
+			MudDialog.Close(DialogResult.Ok(saved));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	// The rules repeat the ones on CreateWorkoutTypeRequest and UpdateWorkoutTypeRequest in Contracts.
+	private class TypeForm
+	{
+		[Required]
+		[MinLength(2, ErrorMessage = "Name must be at least 2 characters.")]
+		[MaxLength(40, ErrorMessage = "Name cannot exceed 40 characters.")]
+		public string Name { get; set; } = string.Empty;
+
+		public WorkoutKind Kind { get; set; } = WorkoutKind.Strength;
+
+		public HashSet<MuscleGroup> Muscles { get; set; } = [];
+
+		public bool IsActive { get; set; } = true;
+	}
+}

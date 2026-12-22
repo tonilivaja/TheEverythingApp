@@ -1,0 +1,293 @@
+@page "/workouts"
+@* MudBlazor has a DateRange type as well. *@
+@using DateRange = TheEverythingApp.Web.Features.Settings.DateRange
+@inject WorkoutsClient Workouts
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Workouts</PageTitle>
+
+<PageHeader Title="Workouts" Subtitle="What you trained, and how often.">
+	<Actions>
+		<MudButton StartIcon="@Icons.Material.Rounded.Category" Variant="Variant.Outlined" Href="workouts/types">Workout types</MudButton>
+		<MudButton StartIcon="@Icons.Material.Rounded.Add" Variant="Variant.Filled" Color="Color.Primary" OnClick="LogAsync">Log workout</MudButton>
+	</Actions>
+</PageHeader>
+
+<div class="workout-filters">
+	<DateRangeSelect Range="_range" Changed="LoadAsync" />
+	<MudSelect T="int?" Value="_typeId" ValueChanged="TypeChangedAsync" Label="Workout" Variant="Variant.Outlined" Margin="Margin.Dense"
+		ToStringFunc="TypeName" Style="width: 220px">
+		<MudSelectItem T="int?" Value="null">All workouts</MudSelectItem>
+		@foreach (var type in _types)
+		{
+			<MudSelectItem T="int?" Value="type.Id">@type.Name</MudSelectItem>
+		}
+	</MudSelect>
+</div>
+
+@if (_loadError is not null)
+{
+	<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+	<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+}
+else if (_stats is null || _workouts is null)
+{
+	<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+	<div class="kpi-grid">
+		<div class="kpi">
+			<div class="kpi-label">Workouts</div>
+			<div class="kpi-value">@_stats.Workouts</div>
+			<div class="kpi-note">@PeriodText</div>
+		</div>
+		<div class="kpi">
+			<div class="kpi-label">Days with a workout</div>
+			<div class="kpi-value">@_stats.DaysWithWorkout</div>
+			<div class="kpi-note">Rest days count in the Habits pages</div>
+		</div>
+		<div class="kpi">
+			<div class="kpi-label">Per week</div>
+			<div class="kpi-value">@PerWeek</div>
+			<div class="kpi-note">Average in the period, up to today</div>
+		</div>
+		<div class="kpi">
+			<div class="kpi-label">Total time</div>
+			<div class="kpi-value">@(_stats.TotalMinutes == 0 ? "–" : WorkoutText.Duration(_stats.TotalMinutes))</div>
+			<div class="kpi-note">Workouts with a duration</div>
+		</div>
+	</div>
+
+	<div class="workout-stats mt-6">
+		<MudPaper Outlined="true" Class="stat-card">
+			<div class="stat-card-header">By kind</div>
+			@foreach (var kind in _stats.ByKind)
+			{
+				@Bar(WorkoutText.Kind(kind.Kind), kind.Workouts, _stats.ByKind.Max(k => k.Workouts), null)
+			}
+		</MudPaper>
+		<MudPaper Outlined="true" Class="stat-card">
+			<div class="stat-card-header">By workout</div>
+			@if (_stats.ByType.Count == 0)
+			{
+				<div class="stat-card-empty">No workouts in this period.</div>
+			}
+			@foreach (var type in _stats.ByType)
+			{
+				@Bar(type.Name, type.Workouts, _stats.ByType.Max(t => t.Workouts), type.Minutes > 0 ? WorkoutText.Duration(type.Minutes) : null)
+			}
+		</MudPaper>
+		<MudPaper Outlined="true" Class="stat-card">
+			<div class="stat-card-header">By muscle group</div>
+			@foreach (var muscle in _stats.ByMuscleGroup)
+			{
+				@Bar(WorkoutText.Muscle(muscle.MuscleGroup), muscle.Workouts, _stats.ByMuscleGroup.Max(m => m.Workouts), null)
+			}
+		</MudPaper>
+	</div>
+	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
+		By muscle group: the number of workouts whose type trains that muscle group, by the muscle groups the type has now. A workout can count for several groups.
+	</MudText>
+
+	<div class="section-header mt-8">
+		<div>
+			<MudText Typo="Typo.h6">Log</MudText>
+			<MudText Typo="Typo.body2" Class="mud-text-secondary">@WorkoutText.Count(_workouts.Count), newest first</MudText>
+		</div>
+	</div>
+
+	@if (_workouts.Count == 0)
+	{
+		<MudPaper Outlined="true" Class="empty-state">
+			<MudIcon Icon="@Icons.Material.Rounded.FitnessCenter" Size="Size.Large" Class="mud-text-secondary" />
+			<MudText Typo="Typo.h6">No workouts in this period</MudText>
+			<MudText Typo="Typo.body2" Class="mud-text-secondary">Log one with Log workout, or choose another period.</MudText>
+		</MudPaper>
+	}
+	else
+	{
+		<div class="data-table-wrap">
+			<table class="data-table workout-table">
+				<thead>
+					<tr>
+						<th class="text-left">Date</th>
+						<th class="text-left">Workout</th>
+						<th class="text-left hide-phone">Duration</th>
+						<th class="text-left hide-phone">Notes</th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody>
+					@foreach (var workout in _workouts)
+					{
+						<tr>
+							<td class="text-left nowrap">@HabitText.Date(workout.Date)</td>
+							<td class="text-left">
+								<span class="table-strong">@workout.WorkoutTypeName</span> <span class="badge">@WorkoutText.Kind(workout.Kind)</span>
+								@if (workout.MuscleGroups.Count > 0)
+								{
+									<div class="table-sub">@WorkoutText.Muscles(workout.MuscleGroups)</div>
+								}
+								@if (workout.DurationMinutes is not null)
+								{
+									<div class="table-sub phone-only">@WorkoutText.Duration(workout.DurationMinutes)</div>
+								}
+								@if (workout.Notes is not null)
+								{
+									<div class="workout-notes phone-only">@workout.Notes</div>
+								}
+							</td>
+							<td class="text-left nowrap hide-phone">@WorkoutText.Duration(workout.DurationMinutes)</td>
+							<td class="text-left workout-notes hide-phone">@workout.Notes</td>
+							<td class="text-right">
+								<MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+									aria-label="@($"Actions: {workout.WorkoutTypeName} {HabitText.Date(workout.Date)}")">
+									<MudMenuItem Icon="@Icons.Material.Rounded.Edit" OnClick="() => EditAsync(workout)">Edit</MudMenuItem>
+									<MudMenuItem Icon="@Icons.Material.Rounded.Delete" OnClick="() => DeleteAsync(workout)">Delete</MudMenuItem>
+								</MudMenu>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+}
+
+@code {
+	private readonly DateRange _range = new() { Preset = DateRangePreset.ThisMonth };
+	private int? _typeId;
+	private List<WorkoutTypeResponse> _types = [];
+	private WorkoutStatsResponse? _stats;
+	private List<WorkoutResponse>? _workouts;
+	private string? _loadError;
+
+	private string PeriodText =>
+		_range.Resolve(LocalDate.Today) is ({ } from, { } to) ? $"{HabitText.Date(from)} – {HabitText.Date(to)}" : DateRange.Name(_range.Preset);
+
+	// The workouts divided by the weeks from the start of the period (or the first workout) to its end or today,
+	// whichever is earlier; at least one week, so a period that has just started does not give a large number.
+	private string PerWeek
+	{
+		get
+		{
+			var today = LocalDate.Today;
+			var (from, to) = _range.Resolve(today);
+			var start = from ?? _stats?.FirstDate;
+			var end = to is { } t && t < today ? t : today;
+			if (_stats is null || start is null || start > end)
+				return "–";
+
+			var weeks = Math.Max(1, (end.DayNumber - start.Value.DayNumber + 1) / 7.0);
+			return (_stats.Workouts / weeks).ToString("0.#");
+		}
+	}
+
+	protected override async Task OnInitializedAsync()
+	{
+		try
+		{
+			_types = await Workouts.GetTypesAsync(includeInactive: true);
+		}
+		catch (ApiException ex)
+		{
+			_loadError = ex.Message;
+			return;
+		}
+		await LoadAsync();
+	}
+
+	private async Task LoadAsync()
+	{
+		if (!_range.IsValid(LocalDate.Today))
+			return;
+
+		_loadError = null;
+		var (from, to) = _range.Resolve(LocalDate.Today);
+		try
+		{
+			var statsTask = Workouts.GetStatsAsync(from, to, _typeId);
+			var workoutsTask = Workouts.GetWorkoutsAsync(from, to, _typeId);
+			_stats = await statsTask;
+			_workouts = await workoutsTask;
+		}
+		catch (ApiException ex)
+		{
+			_loadError = ex.Message;
+		}
+	}
+
+	private async Task TypeChangedAsync(int? typeId)
+	{
+		_typeId = typeId;
+		await LoadAsync();
+	}
+
+	private string TypeName(int? id) => id is null ? "All workouts" : _types.FirstOrDefault(t => t.Id == id)?.Name ?? "";
+
+	// One row of a stat card: the label, a bar relative to the largest count, the count and an optional note.
+	private static RenderFragment Bar(string label, int count, int max, string? note) => __builder =>
+	{
+		<div class="stat-bar-row @(count == 0 ? "zero" : null)">
+			<span class="stat-bar-label">@label</span>
+			<span class="stat-bar-track"><span class="stat-bar" style="width: @(max == 0 ? 0 : count * 100 / max)%"></span></span>
+			<span class="stat-bar-value">@count</span>
+			@if (note is not null)
+			{
+				<span class="stat-bar-note">@note</span>
+			}
+		</div>
+	};
+
+	private async Task LogAsync()
+	{
+		var parameters = new DialogParameters<WorkoutDialog> { { x => x.Workout, null } };
+		var dialog = await Dialogs.ShowAsync<WorkoutDialog>("Log workout", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await ReloadAllAsync();
+	}
+
+	private async Task EditAsync(WorkoutResponse workout)
+	{
+		var parameters = new DialogParameters<WorkoutDialog> { { x => x.Workout, workout } };
+		var dialog = await Dialogs.ShowAsync<WorkoutDialog>("Edit workout", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task DeleteAsync(WorkoutResponse workout)
+	{
+		var confirmed = await Dialogs.ShowMessageBoxAsync("Delete workout",
+			$"Delete '{workout.WorkoutTypeName}' on {HabitText.Date(workout.Date)}? This cannot be undone.",
+			yesText: "Delete", cancelText: "Cancel");
+		if (confirmed != true)
+			return;
+
+		try
+		{
+			await Workouts.DeleteAsync(workout.Id);
+			Snackbar.Add("Workout deleted.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+
+	// The dialog can create a workout type, so the type filter is loaded again as well.
+	private async Task ReloadAllAsync()
+	{
+		try
+		{
+			_types = await Workouts.GetTypesAsync(includeInactive: true);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+}

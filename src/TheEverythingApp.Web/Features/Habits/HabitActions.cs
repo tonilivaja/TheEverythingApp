@@ -1,6 +1,7 @@
 using MudBlazor;
 using TheEverythingApp.Contracts.Features.Habits;
 using TheEverythingApp.Web.Common;
+using TheEverythingApp.Web.Features.Workouts;
 
 namespace TheEverythingApp.Web.Features.Habits;
 
@@ -13,12 +14,24 @@ public static class HabitActions
 			yesText: "Delete",
 			cancelText: "Cancel");
 
+	// Opens the workout dialog for a new workout on the date. Returns true when a workout was saved.
+	public static async Task<bool> LogWorkoutAsync(IDialogService dialogs, DateOnly date)
+	{
+		var parameters = new DialogParameters<WorkoutDialog> { { x => x.Workout, null }, { x => x.Date, date } };
+		var dialog = await dialogs.ShowAsync<WorkoutDialog>($"Log workout: {HabitText.Date(date)}", parameters, DialogDefaults.Options);
+		return await dialog.Result is { Canceled: false };
+	}
+
 	// A tap on a day cell in the month view or on the dashboard. A Binary habit without labels cycles at once:
 	// empty → done (✓) → not done (✗) → empty. Everything else opens the entry dialog.
 	// Returns true when the entry was changed. Throws ApiException when a call fails.
 	public static async Task<bool> EditDayAsync(
 		HabitsClient habits, IDialogService dialogs, HabitResponse habit, DateOnly date, HabitEntryResponse? entry)
 	{
+		// The habit linked to workouts has no entries of its own: a tap logs a workout on that day.
+		if (habit.LinkedToWorkouts)
+			return await LogWorkoutAsync(dialogs, date);
+
 		if (habit.TrackingType == TrackingType.Binary && !habit.UsesLabels)
 		{
 			if (entry is null)

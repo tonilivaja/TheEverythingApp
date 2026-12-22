@@ -52,8 +52,23 @@
 					<MudNumericField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.WeeklyGoalDays" For="@(() => _model.WeeklyGoalDays)" Label="Days per week"
 						HelperText="Optional, 1 to 7" Min="1" Max="7" />
 				</div>
-				<MudSwitch T="bool" @bind-Value="_model.UsesLabels" Label="Record labels" Color="Color.Primary" />
-				<MudText Typo="Typo.caption" Class="d-block mb-3">For example the type of training or the supplements taken. A day with an entry counts as done; the labels describe it.</MudText>
+				@if (Habit is null)
+				{
+					<MudSwitch T="bool" @bind-Value="_model.LinkedToWorkouts" Label="Filled in from workouts" Color="Color.Primary" />
+					<MudText Typo="Typo.caption" Class="d-block mb-3">
+						A day with a logged workout is done, a past day without one is not done; the habit has no entries of its own and is always first.
+						Only one habit can have this, and it cannot be changed later.
+					</MudText>
+				}
+				else if (Habit.LinkedToWorkouts)
+				{
+					<MudText Typo="Typo.body2" Class="d-block mb-3">Filled in from the workouts: a day with a logged workout is done.</MudText>
+				}
+				@if (!_model.LinkedToWorkouts)
+				{
+					<MudSwitch T="bool" @bind-Value="_model.UsesLabels" Label="Record labels" Color="Color.Primary" />
+					<MudText Typo="Typo.caption" Class="d-block mb-3">For example the supplements taken. A day with an entry counts as done; the labels describe it.</MudText>
+				}
 			}
 
 			@if (Habit is not null)
@@ -100,7 +115,8 @@
 				IsActive = Habit.IsActive,
 				GoalDirection = Habit.GoalDirection,
 				WeeklyGoalDays = Habit.WeeklyGoalDays,
-				UsesLabels = Habit.UsesLabels
+				UsesLabels = Habit.UsesLabels,
+				LinkedToWorkouts = Habit.LinkedToWorkouts
 			};
 		}
 	}
@@ -117,13 +133,14 @@
 		var targetValue = quantified ? _model.TargetValue : null;
 		var targetUnit = quantified && !string.IsNullOrWhiteSpace(_model.TargetUnit) ? _model.TargetUnit.Trim() : null;
 		var weeklyGoalDays = quantified ? null : _model.WeeklyGoalDays;
-		var usesLabels = !quantified && _model.UsesLabels;
+		var linked = !quantified && _model.LinkedToWorkouts;
+		var usesLabels = !quantified && !linked && _model.UsesLabels;
 
 		try
 		{
 			var saved = Habit is null
 				? await Habits.CreateAsync(new CreateHabitRequest(_model.Name.Trim(), description, _model.TrackingType,
-					targetValue, targetUnit, _model.GoalDirection, weeklyGoalDays, usesLabels))
+					targetValue, targetUnit, _model.GoalDirection, weeklyGoalDays, usesLabels, linked))
 				: await Habits.UpdateAsync(Habit.Id, new UpdateHabitRequest(_model.Name.Trim(), description,
 					targetValue, targetUnit, _model.IsActive, _model.GoalDirection, weeklyGoalDays, usesLabels));
 
@@ -165,5 +182,7 @@
 		public int? WeeklyGoalDays { get; set; }
 
 		public bool UsesLabels { get; set; }
+
+		public bool LinkedToWorkouts { get; set; }
 	}
 }

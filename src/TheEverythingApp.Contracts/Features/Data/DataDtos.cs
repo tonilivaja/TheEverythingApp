@@ -3,11 +3,12 @@ using System.Text.Json.Serialization;
 using TheEverythingApp.Contracts.Common;
 using TheEverythingApp.Contracts.Features.Habits;
 using TheEverythingApp.Contracts.Features.Todos;
+using TheEverythingApp.Contracts.Features.Workouts;
 
 namespace TheEverythingApp.Contracts.Features.Data;
 
 // The export file (GET /api/data/export) and the body of an import. The file has no database ids: on import,
-// habits are matched by name, to-dos by title and creation time. Enums are written as text, so the file stays readable and does not depend on
+// habits and workout types are matched by name, to-dos by title and creation time, workouts by type, date and creation time. Enums are written as text, so the file stays readable and does not depend on
 // the order of the enum values.
 public record DataExport(
 	// Raised when the format changes in a way that older files cannot be read with.
@@ -20,7 +21,11 @@ public record DataExport(
 	[Required]
 	List<ExportHabit> Habits,
 	// All to-dos, archived ones included; the date range does not apply to them. Null in files exported before to-dos existed.
-	List<ExportTodo>? Todos = null)
+	List<ExportTodo>? Todos = null,
+	// All workout types. Null in files exported before workouts existed.
+	List<ExportWorkoutType>? WorkoutTypes = null,
+	// The workouts from From to To. Null in files exported before workouts existed.
+	List<ExportWorkout>? Workouts = null)
 {
 	public const int CurrentFormatVersion = 1;
 }
@@ -54,7 +59,10 @@ public record ExportHabit(
 	bool UsesLabels,
 
 	[Required]
-	List<ExportEntry> Entries);
+	List<ExportEntry> Entries,
+
+	// The habit is filled in from the workouts; it has no entries in the file.
+	bool LinkedToWorkouts = false);
 
 public record ExportEntry(
 	DateOnly Date,
@@ -86,14 +94,47 @@ public record ExportTodo(
 	DateTime? ArchivedAt,
 	DateTime CreatedAt);
 
+public record ExportWorkoutType(
+	[Required]
+	[MinLength(2, ErrorMessage = "A workout type name must be at least 2 characters.")]
+	[MaxLength(40, ErrorMessage = "A workout type name cannot exceed 40 characters.")]
+	string Name,
+
+	[property: JsonConverter(typeof(JsonStringEnumConverter<WorkoutKind>))]
+	WorkoutKind Kind,
+
+	// The names of the MuscleGroup values ("UpperBack"). A converter on the property cannot write the items of a
+	// list as text, so they are strings here; unknown names are ignored on import.
+	[Required]
+	List<string> MuscleGroups,
+
+	bool IsActive,
+	DateTime CreatedAt);
+
+public record ExportWorkout(
+	DateOnly Date,
+
+	// The name of a workout type in the file or in the app.
+	[Required]
+	string WorkoutType,
+
+	[Range(1, 1440, ErrorMessage = "A workout duration must be between 1 and 1440 minutes.")]
+	int? DurationMinutes,
+
+	[MaxLength(500, ErrorMessage = "Workout notes cannot exceed 500 characters.")]
+	string? Notes,
+
+	DateTime CreatedAt);
+
 public record ImportRequest(
 	[Required]
 	DataExport Data,
-	// Only entries from From to To (both included) are imported; null means no limit on that side. To-dos are always all imported.
+	// Only entries and workouts from From to To (both included) are imported; null means no limit on that side.
+	// To-dos and workout types are always all imported.
 	DateOnly? From,
 	DateOnly? To,
-	// True: an entry in the file replaces an existing entry of the same habit on the same date, and a to-do
-	// replaces the existing to-do with the same title and creation time.
+	// True: an entry in the file replaces an existing entry of the same habit on the same date, and a to-do or a
+	// workout replaces the existing one it matches.
 	// False: existing entries and to-dos are kept and those in the file are skipped.
 	bool ReplaceExisting);
 
@@ -107,4 +148,9 @@ public record ImportResult(
 	IReadOnlyList<string> HabitsWithOtherType,
 	int TodosCreated,
 	int TodosReplaced,
-	int TodosSkipped);
+	int TodosSkipped,
+	int WorkoutTypesCreated,
+	int WorkoutsCreated,
+	int WorkoutsReplaced,
+	// Workouts that already exist (ReplaceExisting false), or whose type is neither in the file nor in the app.
+	int WorkoutsSkipped);

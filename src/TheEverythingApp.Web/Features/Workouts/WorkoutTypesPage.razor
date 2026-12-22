@@ -1,0 +1,147 @@
+@page "/workouts/types"
+@inject WorkoutsClient Workouts
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Workout types</PageTitle>
+
+<PageHeader Title="Workout types" Subtitle="The workouts you do, with their kind and the muscle groups they train." BackHref="workouts" BackText="Workouts">
+	<Actions>
+		<MudSwitch T="bool" Value="_showInactive" ValueChanged="ShowInactiveChanged" Label="Show inactive" Color="Color.Primary" />
+		<MudButton StartIcon="@Icons.Material.Rounded.Add" Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">New type</MudButton>
+	</Actions>
+</PageHeader>
+
+@if (_types is null)
+{
+	@if (_loadError is null)
+	{
+		<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+	}
+	else
+	{
+		<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+		<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+	}
+}
+else if (Shown.Count == 0)
+{
+	<MudPaper Outlined="true" Class="empty-state">
+		<MudIcon Icon="@Icons.Material.Rounded.Category" Size="Size.Large" Class="mud-text-secondary" />
+		<MudText Typo="Typo.h6">No workout types yet</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Create one with New type, for example "Gym push power" with chest, shoulders and triceps.</MudText>
+	</MudPaper>
+}
+else
+{
+	<div class="data-table-wrap">
+		<table class="data-table workout-table">
+			<thead>
+				<tr>
+					<th class="text-left">Workout</th>
+					<th class="text-left hide-phone">Kind</th>
+					<th class="text-left hide-phone">Muscle groups</th>
+					<th class="text-right">Workouts</th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody>
+				@foreach (var type in Shown)
+				{
+					<tr class="@(type.IsActive ? null : "inactive")">
+						<td class="text-left">
+							<span class="table-strong">@type.Name</span>
+							@if (!type.IsActive)
+							{
+								<span class="badge ml-1">Inactive</span>
+							}
+							<div class="table-sub phone-only">
+								@WorkoutText.Kind(type.Kind)@(type.MuscleGroups.Count == 0 ? "" : " · " + WorkoutText.Muscles(type.MuscleGroups))
+							</div>
+						</td>
+						<td class="text-left hide-phone">@WorkoutText.Kind(type.Kind)</td>
+						<td class="text-left hide-phone">@(type.MuscleGroups.Count == 0 ? "–" : WorkoutText.Muscles(type.MuscleGroups))</td>
+						<td class="text-right">@type.WorkoutCount</td>
+						<td class="text-right">
+							<MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+								aria-label="@($"Actions: {type.Name}")">
+								<MudMenuItem Icon="@Icons.Material.Rounded.Edit" OnClick="() => EditAsync(type)">Edit</MudMenuItem>
+								<MudMenuItem Icon="@Icons.Material.Rounded.Delete" OnClick="() => DeleteAsync(type)">Delete</MudMenuItem>
+							</MudMenu>
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
+		A type with workouts cannot be deleted; edit it and turn off Active instead. Changing a type's muscle groups also changes the statistics of its past workouts.
+	</MudText>
+}
+
+@code {
+	private List<WorkoutTypeResponse>? _types;
+	private string? _loadError;
+	private bool _showInactive;
+
+	private List<WorkoutTypeResponse> Shown =>
+		_types?.Where(t => _showInactive || t.IsActive).OrderBy(t => !t.IsActive).ThenBy(t => t.Name).ToList() ?? [];
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		try
+		{
+			_types = await Workouts.GetTypesAsync(includeInactive: true);
+		}
+		catch (ApiException ex)
+		{
+			_types = null;
+			_loadError = ex.Message;
+		}
+	}
+
+	private void ShowInactiveChanged(bool value) => _showInactive = value;
+
+	private async Task CreateAsync()
+	{
+		var parameters = new DialogParameters<WorkoutTypeDialog> { { x => x.Type, null } };
+		var dialog = await Dialogs.ShowAsync<WorkoutTypeDialog>("New workout type", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task EditAsync(WorkoutTypeResponse type)
+	{
+		var parameters = new DialogParameters<WorkoutTypeDialog> { { x => x.Type, type } };
+		var dialog = await Dialogs.ShowAsync<WorkoutTypeDialog>($"Edit workout type: {type.Name}", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task DeleteAsync(WorkoutTypeResponse type)
+	{
+		if (type.WorkoutCount > 0)
+		{
+			Snackbar.Add($"'{type.Name}' has {WorkoutText.Count(type.WorkoutCount)}, so it cannot be deleted. Edit it and turn off Active instead.", Severity.Warning);
+			return;
+		}
+
+		var confirmed = await Dialogs.ShowMessageBoxAsync("Delete workout type", $"Delete '{type.Name}'?", yesText: "Delete", cancelText: "Cancel");
+		if (confirmed != true)
+			return;
+
+		try
+		{
+			await Workouts.DeleteTypeAsync(type.Id);
+			Snackbar.Add($"'{type.Name}' was deleted.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+}

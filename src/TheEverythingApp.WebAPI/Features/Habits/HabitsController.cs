@@ -36,8 +36,15 @@ public class HabitsController : ControllerBase
 	[HttpPost]
 	public async Task<IActionResult> Create(CreateHabitRequest request)
 	{
-		var habit = await _habitService.CreateAsync(request);
-		return CreatedAtAction(nameof(GetById), new { id = habit.Id }, habit);
+		try
+		{
+			var habit = await _habitService.CreateAsync(request);
+			return CreatedAtAction(nameof(GetById), new { id = habit.Id }, habit);
+		}
+		catch (InvalidOperationException ex)
+		{
+			return Conflict(new { message = ex.Message });
+		}
 	}
 
 	[HttpPut("{id:int}")]
@@ -80,30 +87,46 @@ public class HabitsController : ControllerBase
 	[HttpPut("{id:int}/entries/{entryId:int}")]
 	public async Task<IActionResult> UpdateEntry(int id, int entryId, UpdateEntryRequest request)
 	{
-		var entry = await _habitService.UpdateEntryAsync(id, entryId, request);
-		return entry is null ? NotFound() : Ok(entry);
+		try
+		{
+			var entry = await _habitService.UpdateEntryAsync(id, entryId, request);
+			return entry is null ? NotFound() : Ok(entry);
+		}
+		catch (InvalidOperationException ex)
+		{
+			return Conflict(new { message = ex.Message });
+		}
 	}
 
 	[HttpDelete("{id:int}/entries/{entryId:int}")]
 	public async Task<IActionResult> DeleteEntry(int id, int entryId)
 	{
-		var deleted = await _habitService.DeleteEntryAsync(id, entryId);
-		return deleted ? NoContent() : NotFound();
+		try
+		{
+			var deleted = await _habitService.DeleteEntryAsync(id, entryId);
+			return deleted ? NoContent() : NotFound();
+		}
+		catch (InvalidOperationException ex)
+		{
+			return Conflict(new { message = ex.Message });
+		}
 	}
 
 	[HttpGet("{id:int}/entries")]
 	public async Task<IActionResult> GetEntries(
 		int id,
 		[FromQuery] DateOnly? from = null,
-		[FromQuery] DateOnly? to = null)
+		[FromQuery] DateOnly? to = null,
+		[FromQuery] DateOnly? today = null)
 	{
-		var entries = await _habitService.GetEntriesAsync(id, from, to);
+		var entries = await _habitService.GetEntriesAsync(id, from, to, today);
 		return Ok(entries);
 	}
 
-	// Entries of all habits in a date range (both dates included), for the month view.
+	// Entries of all habits in a date range (both dates included), for the month view. 'today' is the user's
+	// local date, for the habit linked to workouts (see IHabitService.GetEntriesAsync).
 	[HttpGet("entries")]
-	public async Task<IActionResult> GetAllEntries([FromQuery] DateOnly? from, [FromQuery] DateOnly? to)
+	public async Task<IActionResult> GetAllEntries([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] DateOnly? today = null)
 	{
 		if (from is null || to is null)
 			return BadRequest(new { message = "Both 'from' and 'to' are required." });
@@ -112,7 +135,7 @@ public class HabitsController : ControllerBase
 		if (to.Value.DayNumber - from.Value.DayNumber > 366)
 			return BadRequest(new { message = "The date range cannot be longer than 366 days." });
 
-		var entries = await _habitService.GetAllEntriesAsync(from.Value, to.Value);
+		var entries = await _habitService.GetAllEntriesAsync(from.Value, to.Value, today);
 		return Ok(entries);
 	}
 

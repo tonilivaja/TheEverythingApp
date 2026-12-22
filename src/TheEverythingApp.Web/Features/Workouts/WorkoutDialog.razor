@@ -1,0 +1,157 @@
+@using System.ComponentModel.DataAnnotations
+@inject WorkoutsClient Workouts
+@inject IDialogService Dialogs
+
+@* Logs a workout when Workout is null (on Date, or today), otherwise edits it. Closes with the saved WorkoutResponse. *@
+<MudDialog>
+	<DialogContent>
+		@if (_types is null)
+		{
+			@if (_error is null)
+			{
+				<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+			}
+		}
+		else
+		{
+			<EditForm id="workout-form" Model="_model" OnValidSubmit="SaveAsync">
+				<DataAnnotationsValidator />
+
+				<MudDatePicker Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Date="_model.Date" For="@(() => _model.Date)" Label="Date"
+					MaxDate="DateTime.Today" Editable="false" Class="mb-3" />
+
+				<div class="d-flex align-start gap-2 mb-3">
+					<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="int?" @bind-Value="_model.WorkoutTypeId" For="@(() => _model.WorkoutTypeId)"
+						Label="Workout" ToStringFunc="TypeName" Class="flex-grow-1"
+						HelperText="@(_types.Count == 0 ? "No workout types yet: create one with New type" : SelectedMuscles)">
+						@foreach (var type in _types)
+						{
+							<MudSelectItem T="int?" Value="type.Id">@type.Name <span class="mud-text-secondary">· @WorkoutText.Kind(type.Kind)</span></MudSelectItem>
+						}
+					</MudSelect>
+					<MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Rounded.Add" OnClick="NewTypeAsync" Class="workout-new-type">New type</MudButton>
+				</div>
+
+				<MudNumericField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.DurationMinutes" For="@(() => _model.DurationMinutes)"
+					Label="Duration (minutes)" HelperText="Optional" Min="1" Max="1440" HideSpinButtons="true" Class="mb-3" />
+
+				<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Notes" For="@(() => _model.Notes)" Label="Notes"
+					HelperText="Optional, up to 500 characters" Lines="3" Sizing="InputSizing.Auto" MaxLines="8" Class="mb-3" />
+			</EditForm>
+		}
+
+		@if (_error is not null)
+		{
+			<MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+		}
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="Cancel">Cancel</MudButton>
+		<MudButton ButtonType="ButtonType.Submit" form="workout-form" Variant="Variant.Filled" Color="Color.Primary"
+			Disabled="_busy || _types is null">Save</MudButton>
+	</DialogActions>
+</MudDialog>
+
+@code {
+	[CascadingParameter]
+	private IMudDialogInstance MudDialog { get; set; } = null!;
+
+	[Parameter]
+	public WorkoutResponse? Workout { get; set; }
+
+	// The date of a new workout; today when not set.
+	[Parameter]
+	public DateOnly? Date { get; set; }
+
+	private List<WorkoutTypeResponse>? _types;
+	private WorkoutForm _model = new();
+	private string? _error;
+	private bool _busy;
+
+	private string SelectedMuscles =>
+		_types?.FirstOrDefault(t => t.Id == _model.WorkoutTypeId) is { MuscleGroups.Count: > 0 } type
+			? WorkoutText.Muscles(type.MuscleGroups)
+			: "";
+
+	protected override async Task OnInitializedAsync()
+	{
+		var date = Workout?.Date ?? Date ?? LocalDate.Today;
+		_model = new WorkoutForm
+		{
+			Date = date.ToDateTime(TimeOnly.MinValue),
+			WorkoutTypeId = Workout?.WorkoutTypeId,
+			DurationMinutes = Workout?.DurationMinutes,
+			Notes = Workout?.Notes
+		};
+
+		try
+		{
+			// Active types, and the type of the edited workout even when it is inactive.
+			var all = await Workouts.GetTypesAsync(includeInactive: true);
+			_types = all.Where(t => t.IsActive || t.Id == Workout?.WorkoutTypeId).ToList();
+			if (_model.WorkoutTypeId is null && _types.Count == 1)
+				_model.WorkoutTypeId = _types[0].Id;
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+	}
+
+	private string TypeName(int? id) => _types?.FirstOrDefault(t => t.Id == id)?.Name ?? "";
+
+	private async Task NewTypeAsync()
+	{
+		var parameters = new DialogParameters<WorkoutTypeDialog> { { x => x.Type, null } };
+		var dialog = await Dialogs.ShowAsync<WorkoutTypeDialog>("New workout type", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false, Data: WorkoutTypeResponse created })
+		{
+			_types = [.. _types ?? [], created];
+			_types = _types.OrderBy(t => t.Name).ToList();
+			_model.WorkoutTypeId = created.Id;
+		}
+	}
+
+	private void Cancel() => MudDialog.Cancel();
+
+	private async Task SaveAsync()
+	{
+		_busy = true;
+		_error = null;
+		var date = DateOnly.FromDateTime(_model.Date!.Value);
+		var notes = string.IsNullOrWhiteSpace(_model.Notes) ? null : _model.Notes.Trim();
+
+		try
+		{
+			var saved = Workout is null
+				? await Workouts.LogAsync(new LogWorkoutRequest(date, _model.WorkoutTypeId!.Value, _model.DurationMinutes, notes))
+				: await Workouts.UpdateAsync(Workout.Id, new UpdateWorkoutRequest(date, _model.WorkoutTypeId!.Value, _model.DurationMinutes, notes));
+
+			MudDialog.Close(DialogResult.Ok(saved));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	// The rules repeat the ones on LogWorkoutRequest and UpdateWorkoutRequest in Contracts.
+	private class WorkoutForm
+	{
+		[Required(ErrorMessage = "Choose a date.")]
+		public DateTime? Date { get; set; }
+
+		[Required(ErrorMessage = "Choose a workout.")]
+		public int? WorkoutTypeId { get; set; }
+
+		[Range(1, 1440, ErrorMessage = "Duration must be between 1 and 1440 minutes.")]
+		public int? DurationMinutes { get; set; }
+
+		[MaxLength(500, ErrorMessage = "Notes cannot exceed 500 characters.")]
+		public string? Notes { get; set; }
+	}
+}

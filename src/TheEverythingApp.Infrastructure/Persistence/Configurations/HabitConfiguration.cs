@@ -49,6 +49,9 @@ public class HabitConfiguration : IEntityTypeConfiguration<Habit>
 		builder.Property(h => h.UsesLabels)
 			.IsRequired();
 
+		builder.Property(h => h.LinkedToWorkouts)
+			.IsRequired();
+
 		builder.HasMany(h => h.Entries)
 			.WithOne(e => e.Habit)
 			.HasForeignKey(e => e.HabitId)

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using TheEverythingApp.Application.Features.Habits;
+using TheEverythingApp.Application.Features.Workouts;
 using TheEverythingApp.Contracts.Features.Habits;
 using TheEverythingApp.Infrastructure.Persistence;
 
@@ -25,7 +26,8 @@ public class HabitService : IHabitService
 			query = query.Where(h => h.IsActive);
 
 		var habits = await query
-			.OrderBy(h => h.SortOrder)
+			.OrderByDescending(h => h.LinkedToWorkouts)
+			.ThenBy(h => h.SortOrder)
 			.ThenBy(h => h.Name)
 			.ToListAsync();
 
@@ -44,6 +46,10 @@ public class HabitService : IHabitService
 	public async Task<HabitResponse> CreateAsync(CreateHabitRequest request)
 	{
 		var quantified = request.TrackingType == TrackingType.Quantified;
+		var linked = !quantified && request.LinkedToWorkouts;
+
+		if (linked && await _context.Habits.AnyAsync(h => h.LinkedToWorkouts))
+			throw new InvalidOperationException("Another habit is already filled in from the workouts.");
 
 		var habit = new Habit
 		{
@@ -54,7 +60,8 @@ public class HabitService : IHabitService
 			TargetUnit = quantified ? request.TargetUnit : null,
 			GoalDirection = request.GoalDirection,
 			WeeklyGoalDays = quantified ? null : request.WeeklyGoalDays,
-			UsesLabels = !quantified && request.UsesLabels,
+			UsesLabels = !quantified && !linked && request.UsesLabels,
+			LinkedToWorkouts = linked,
 			// A new habit goes to the end of the list.
 			SortOrder = (await _context.Habits.MaxAsync(h => (int?)h.SortOrder) ?? -1) + 1
 		};
@@ -81,7 +88,7 @@ public class HabitService : IHabitService
 		habit.IsActive = request.IsActive;
 		habit.GoalDirection = request.GoalDirection;
 		habit.WeeklyGoalDays = quantified ? null : request.WeeklyGoalDays;
-		habit.UsesLabels = !quantified && request.UsesLabels;
+		habit.UsesLabels = !quantified && !habit.LinkedToWorkouts && request.UsesLabels;
 
 		await _context.SaveChangesAsync();
 
@@ -129,6 +136,7 @@ public class HabitService : IHabitService
 			.SingleOrDefaultAsync(h => h.Id == habitId);
 		if (habit is null)
 			return null;
+		EnsureNotLinked(habit);
 
 		var alreadyLogged = await _context.HabitEntries
 			.AnyAsync(e => e.HabitId == habitId && e.CompletedAt == request.CompletedAt);
@@ -163,6 +171,7 @@ public class HabitService : IHabitService
 
 		if (entry is null)
 			return null;
+		EnsureNotLinked(entry.Habit);
 
 		var isDone = entry.Habit.TrackingType == TrackingType.Quantified || request.IsDone;
 
@@ -178,6 +187,9 @@ public class HabitService : IHabitService
 
 	public async Task<bool> DeleteEntryAsync(int habitId, int entryId)
 	{
+		if (await _context.Habits.AnyAsync(h => h.Id == habitId && h.LinkedToWorkouts))
+			throw new InvalidOperationException(LinkedMessage);
+
 		var entry = await _context.HabitEntries
 			.SingleOrDefaultAsync(e => e.Id == entryId && e.HabitId == habitId);
 
@@ -191,8 +203,15 @@ public class HabitService : IHabitService
 	}
 
 	public async Task<IEnumerable<HabitEntryResponse>> GetEntriesAsync(
-		int habitId, DateOnly? from = null, DateOnly? to = null)
+		int habitId, DateOnly? from = null, DateOnly? to = null, DateOnly? today = null)
 	{
+		var linked = await _context.Habits.AsNoTracking().SingleOrDefaultAsync(h => h.Id == habitId && h.LinkedToWorkouts);
+		if (linked is not null)
+		{
+			var made = await WorkoutEntriesAsync(linked, from, to, today ?? UtcToday());
+			return made.OrderByDescending(e => e.CompletedAt).Select(ToEntryResponse);
+		}
+
 		var query = _context.HabitEntries
 			.AsNoTracking()
 			.Where(e => e.HabitId == habitId);
@@ -210,16 +229,21 @@ public class HabitService : IHabitService
 		return entries.Select(ToEntryResponse);
 	}
 
-	public async Task<IEnumerable<HabitEntryResponse>> GetAllEntriesAsync(DateOnly from, DateOnly to)
+	public async Task<IEnumerable<HabitEntryResponse>> GetAllEntriesAsync(DateOnly from, DateOnly to, DateOnly? today = null)
 	{
 		var entries = await _context.HabitEntries
 			.AsNoTracking()
 			.Where(e => e.CompletedAt >= from && e.CompletedAt <= to)
-			.OrderBy(e => e.CompletedAt)
-			.ThenBy(e => e.HabitId)
 			.ToListAsync();
 
-		return entries.Select(ToEntryResponse);
+		var linked = await _context.Habits.AsNoTracking().SingleOrDefaultAsync(h => h.LinkedToWorkouts);
+		if (linked is not null)
+			entries.AddRange(await WorkoutEntriesAsync(linked, from, to, today ?? UtcToday()));
+
+		return entries
+			.OrderBy(e => e.CompletedAt)
+			.ThenBy(e => e.HabitId)
+			.Select(ToEntryResponse);
 	}
 
 	public async Task<IEnumerable<string>?> GetLabelsAsync(int habitId)
@@ -253,19 +277,21 @@ public class HabitService : IHabitService
 		if (habit is null)
 			return null;
 
-		var referenceDate = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+		var referenceDate = today ?? UtcToday();
 
-		var entries = await _context.HabitEntries
-			.AsNoTracking()
-			.Where(e => e.HabitId == habitId)
-			.ToListAsync();
+		var entries = habit.LinkedToWorkouts
+			? await WorkoutEntriesAsync(habit, null, null, referenceDate)
+			: await _context.HabitEntries
+				.AsNoTracking()
+				.Where(e => e.HabitId == habitId)
+				.ToListAsync();
 
 		return BuildStats(habit, entries, referenceDate);
 	}
 
 	public async Task<IEnumerable<HabitStatsResponse>> GetAllStatsAsync(bool includeInactive = false, DateOnly? today = null)
 	{
-		var referenceDate = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+		var referenceDate = today ?? UtcToday();
 
 		var query = _context.Habits.AsNoTracking();
 
@@ -273,7 +299,8 @@ public class HabitService : IHabitService
 			query = query.Where(h => h.IsActive);
 
 		var habits = await query
-			.OrderBy(h => h.SortOrder)
+			.OrderByDescending(h => h.LinkedToWorkouts)
+			.ThenBy(h => h.SortOrder)
 			.ThenBy(h => h.Name)
 			.ToListAsync();
 
@@ -286,7 +313,15 @@ public class HabitService : IHabitService
 			.ToListAsync())
 			.ToLookup(e => e.HabitId);
 
-		return habits.Select(h => BuildStats(h, entriesByHabit[h.Id].ToList(), referenceDate));
+		var stats = new List<HabitStatsResponse>();
+		foreach (var habit in habits)
+		{
+			var entries = habit.LinkedToWorkouts
+				? await WorkoutEntriesAsync(habit, null, null, referenceDate)
+				: entriesByHabit[habit.Id].ToList();
+			stats.Add(BuildStats(habit, entries, referenceDate));
+		}
+		return stats;
 	}
 
 	// ── HELPERS ───────────────────────────────────────────────────────────────
@@ -407,6 +442,57 @@ public class HabitService : IHabitService
 		return atMost && habit.WeeklyGoalDays.HasValue ? !entry.IsDone : entry.IsDone;
 	}
 
+	private static DateOnly UtcToday() => DateOnly.FromDateTime(DateTime.UtcNow);
+
+	private const string LinkedMessage = "This habit is filled in from the workouts. Log a workout instead.";
+
+	private static void EnsureNotLinked(Habit habit)
+	{
+		if (habit.LinkedToWorkouts)
+			throw new InvalidOperationException(LinkedMessage);
+	}
+
+	// The entries of the habit linked to workouts, made from the workouts in the range (both dates included,
+	// null means no limit). A day with workouts is done, with the names of the workout types as labels. A day
+	// without a workout is not done, from the start of the habit up to the day before 'today'; today without a
+	// workout has no entry, so the day is still open. The habit starts on the day it was created, or on the first
+	// workout if that is earlier. The entries are not stored and have Id 0.
+	private async Task<List<HabitEntry>> WorkoutEntriesAsync(Habit habit, DateOnly? from, DateOnly? to, DateOnly today)
+	{
+		var workouts = await _context.Workouts
+			.AsNoTracking()
+			.Include(w => w.WorkoutType)
+			.Where(w => (from == null || w.Date >= from) && (to == null || w.Date <= to))
+			.ToListAsync();
+
+		var entries = workouts
+			.GroupBy(w => w.Date)
+			.Select(day => new HabitEntry
+			{
+				HabitId = habit.Id,
+				CompletedAt = day.Key,
+				IsDone = true,
+				Labels = day.OrderBy(w => w.CreatedAt).Select(w => w.WorkoutType.Name).Distinct().ToList()
+			})
+			.ToList();
+
+		var firstWorkout = await _context.Workouts.MinAsync(w => (DateOnly?)w.Date);
+		var start = DateOnly.FromDateTime(habit.CreatedAt);
+		if (firstWorkout < start)
+			start = firstWorkout.Value;
+
+		var doneDays = entries.Select(e => e.CompletedAt).ToHashSet();
+		var first = from > start ? from.Value : start;
+		var last = to < today.AddDays(-1) ? to.Value : today.AddDays(-1);
+		for (var day = first; day <= last; day = day.AddDays(1))
+		{
+			if (!doneDays.Contains(day))
+				entries.Add(new HabitEntry { HabitId = habit.Id, CompletedAt = day, IsDone = false });
+		}
+
+		return entries;
+	}
+
 	// Trims the labels, drops empty ones and removes duplicates that differ only in case.
 	private static List<string> NormalizeLabels(IEnumerable<string>? labels) =>
 		(labels ?? [])
@@ -418,7 +504,7 @@ public class HabitService : IHabitService
 	private static HabitResponse ToResponse(Habit h) => new(
 		h.Id, h.Name, h.Description, h.TrackingType,
 		h.TargetValue, h.TargetUnit, h.IsActive, h.CreatedAt,
-		h.GoalDirection, h.WeeklyGoalDays, h.UsesLabels, h.SortOrder);
+		h.GoalDirection, h.WeeklyGoalDays, h.UsesLabels, h.SortOrder, h.LinkedToWorkouts);
 
 	private static HabitEntryResponse ToEntryResponse(HabitEntry e) => new(
 		e.Id, e.HabitId, e.CompletedAt, e.ActualValue, e.Notes, e.Labels, e.IsDone);

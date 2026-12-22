@@ -2,6 +2,7 @@
 using TheEverythingApp.Application.Features.Auth;
 using TheEverythingApp.Application.Features.Habits;
 using TheEverythingApp.Application.Features.Todos;
+using TheEverythingApp.Application.Features.Workouts;
 
 namespace TheEverythingApp.Infrastructure.Persistence;
 
@@ -15,6 +16,8 @@ public class AppDbContext : DbContext
 	public DbSet<Habit> Habits => Set<Habit>();
 	public DbSet<HabitEntry> HabitEntries => Set<HabitEntry>();
 	public DbSet<TodoItem> TodoItems => Set<TodoItem>();
+	public DbSet<WorkoutType> WorkoutTypes => Set<WorkoutType>();
+	public DbSet<Workout> Workouts => Set<Workout>();
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{

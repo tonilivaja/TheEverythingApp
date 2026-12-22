@@ -57,8 +57,9 @@ else
 			var stats = item.Stats;
 			<div class="habit-row @(habit.IsActive ? null : "inactive")">
 				<div class="habit-check">
+					@* The habit linked to workouts: checking logs a workout; a day with a workout is changed on the Workouts page. *@
 					<MudCheckBox T="bool" Value="stats.CompletedToday" ValueChanged="_ => ToggleTodayAsync(item)"
-						Disabled="!habit.IsActive || _busyHabitId == habit.Id" Color="Color.Success"
+						Disabled="!habit.IsActive || _busyHabitId == habit.Id || (habit.LinkedToWorkouts && stats.CompletedToday)" Color="Color.Success"
 						aria-label="@($"Done today: {habit.Name}")" />
 				</div>
 				<div class="habit-main">
@@ -67,6 +68,10 @@ else
 						@if (!habit.IsActive)
 						{
 							<span class="badge">Inactive</span>
+						}
+						@if (habit.LinkedToWorkouts)
+						{
+							<span class="badge" title="Filled in from the workouts">Workouts</span>
 						}
 					</div>
 					<div class="habit-meta">
@@ -113,7 +118,15 @@ else
 					{
 					<MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
 						aria-label="@($"Actions: {habit.Name}")">
-						<MudMenuItem Icon="@Icons.Material.Rounded.EventAvailable" OnClick="() => LogEntryAsync(habit)" Disabled="!habit.IsActive">Log entry</MudMenuItem>
+						@if (habit.LinkedToWorkouts)
+						{
+							<MudMenuItem Icon="@Icons.Material.Rounded.FitnessCenter" OnClick="() => LogWorkoutAsync()">Log workout</MudMenuItem>
+							<MudMenuItem Icon="@Icons.Material.Rounded.BarChart" Href="workouts">Workouts</MudMenuItem>
+						}
+						else
+						{
+							<MudMenuItem Icon="@Icons.Material.Rounded.EventAvailable" OnClick="() => LogEntryAsync(habit)" Disabled="!habit.IsActive">Log entry</MudMenuItem>
+						}
 						<MudMenuItem Icon="@Icons.Material.Rounded.History" Href="@($"habits/{habit.Id}")">Details and history</MudMenuItem>
 						<MudMenuItem Icon="@Icons.Material.Rounded.Edit" OnClick="() => EditAsync(habit)">Edit</MudMenuItem>
 						<MudMenuItem Icon="@Icons.Material.Rounded.Delete" OnClick="() => DeleteAsync(habit)">Delete</MudMenuItem>
@@ -150,7 +163,8 @@ else
 			var habits = await habitsTask;
 			var stats = (await statsTask).ToDictionary(s => s.HabitId);
 
-			// Inactive habits after the active ones; the API returns the habits in the chosen order.
+			// Inactive habits after the active ones; the API returns the habits in the chosen order, the habit
+			// linked to workouts first.
 			_items = habits
 				.Where(h => stats.ContainsKey(h.Id))
 				.OrderBy(h => !h.IsActive)
@@ -165,11 +179,13 @@ else
 	}
 
 	// A habit moves only among the active or among the inactive habits, which are listed after the active ones.
+	// The habit linked to workouts is always first and does not move.
 	private bool CanMove(int index, int offset)
 	{
 		var target = index + offset;
 		return !_savingOrder && _items is not null && target >= 0 && target < _items.Count
-			&& _items[target].Habit.IsActive == _items[index].Habit.IsActive;
+			&& _items[target].Habit.IsActive == _items[index].Habit.IsActive
+			&& !_items[target].Habit.LinkedToWorkouts && !_items[index].Habit.LinkedToWorkouts;
 	}
 
 	private async Task MoveAsync(int index, int offset)
@@ -207,7 +223,12 @@ else
 		_busyHabitId = habit.Id;
 		try
 		{
-			if (item.Stats.TodayEntry is { IsDone: true } entry)
+			if (habit.LinkedToWorkouts)
+			{
+				if (!await HabitActions.LogWorkoutAsync(Dialogs, LocalDate.Today))
+					return;
+			}
+			else if (item.Stats.TodayEntry is { IsDone: true } entry)
 			{
 				await Habits.DeleteEntryAsync(habit.Id, entry.Id);
 			}
@@ -245,6 +266,15 @@ else
 		finally
 		{
 			_busyHabitId = null;
+		}
+	}
+
+	private async Task LogWorkoutAsync()
+	{
+		if (await HabitActions.LogWorkoutAsync(Dialogs, LocalDate.Today))
+		{
+			Snackbar.Add("Workout saved.", Severity.Success);
+			await LoadAsync();
 		}
 	}
 

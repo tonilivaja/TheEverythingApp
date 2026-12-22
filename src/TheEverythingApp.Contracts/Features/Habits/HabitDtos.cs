@@ -28,7 +28,11 @@ public record CreateHabitRequest(
 	int? WeeklyGoalDays = null,
 
 	// Binary habits only: entries carry free-text labels, such as the type of training.
-	bool UsesLabels = false);
+	bool UsesLabels = false,
+
+	// Binary habits only, and only one habit: the habit is filled in from the workouts (a day with a workout is
+	// done, a past day without one is not done). Cannot be changed later. Implies UsesLabels = false.
+	bool LinkedToWorkouts = false);
 
 public record UpdateHabitRequest(
 	[Required]
@@ -96,7 +100,9 @@ public record HabitResponse(
 	int? WeeklyGoalDays,
 	bool UsesLabels,
 	// The position in lists and in the month view, 0 first. Set with PUT /api/habits/order.
-	int SortOrder);
+	int SortOrder,
+	// The habit is filled in from the workouts; it is always first, and its entries cannot be changed.
+	bool LinkedToWorkouts);
 
 // All habit ids in the new order. Habits that are not in the list keep their order, after the listed ones.
 public record ReorderHabitsRequest(

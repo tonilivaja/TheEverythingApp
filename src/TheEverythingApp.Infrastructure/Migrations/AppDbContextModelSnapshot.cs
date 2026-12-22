@@ -74,6 +74,9 @@ namespace TheEverythingApp.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("LinkedToWorkouts")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(25)
@@ -187,6 +190,72 @@ namespace TheEverythingApp.Infrastructure.Migrations
                     b.ToTable("TodoItems");
                 });
 
+            modelBuilder.Entity("TheEverythingApp.Application.Features.Workouts.Workout", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("DurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("WorkoutTypeId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("WorkoutTypeId");
+
+                    b.ToTable("Workouts");
+                });
+
+            modelBuilder.Entity("TheEverythingApp.Application.Features.Workouts.WorkoutType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.PrimitiveCollection<string[]>("MuscleGroups")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WorkoutTypes");
+                });
+
             modelBuilder.Entity("TheEverythingApp.Application.Features.Habits.HabitEntry", b =>
                 {
                     b.HasOne("TheEverythingApp.Application.Features.Habits.Habit", "Habit")
@@ -198,9 +267,25 @@ namespace TheEverythingApp.Infrastructure.Migrations
                     b.Navigation("Habit");
                 });
 
+            modelBuilder.Entity("TheEverythingApp.Application.Features.Workouts.Workout", b =>
+                {
+                    b.HasOne("TheEverythingApp.Application.Features.Workouts.WorkoutType", "WorkoutType")
+                        .WithMany("Workouts")
+                        .HasForeignKey("WorkoutTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("WorkoutType");
+                });
+
             modelBuilder.Entity("TheEverythingApp.Application.Features.Habits.Habit", b =>
                 {
                     b.Navigation("Entries");
+                });
+
+            modelBuilder.Entity("TheEverythingApp.Application.Features.Workouts.WorkoutType", b =>
+                {
+                    b.Navigation("Workouts");
                 });
 #pragma warning restore 612, 618
         }

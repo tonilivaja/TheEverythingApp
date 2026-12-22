@@ -3,7 +3,7 @@
 A personal assistant app for a single user. It currently tracks habits; more features are planned.
 
 - **Backend**: .NET 10 Web API with PostgreSQL, in `src/`
-- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration, the dashboard, the Habits pages, the To-do pages and Settings (password, export and import).
+- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration, the dashboard, the Habits pages, the Workouts pages, the To-do pages and Settings (password, export and import).
 
 This file explains how to run and use the app on a local Windows machine. Project internals are documented in [AGENTS.md](AGENTS.md) and the skill it links to.
 
@@ -85,7 +85,7 @@ Open **Month view** or **Habits** in the sidebar. All dates are the local date o
 The **Habits** page is for creating and managing habits and shows streak statistics:
 
 - **Create a habit**: **New habit**. Enter a name (2 to 25 characters), an optional description (up to 50 characters), and a tracking type:
-  - **Binary**: you either did it or you did not. It can have a weekly goal: at least or at most a number of days per week, for example at least 4 trainings. Turn on **Record labels** to note what you did each day, for example "Push" or "Legs" for training, or several supplements for one day.
+  - **Binary**: you either did it or you did not. It can have a weekly goal: at least or at most a number of days per week, for example at least 4 trainings. Turn on **Record labels** to note what you did each day, for example several supplements for one day. Turn on **Filled in from workouts** for a training habit (see [Training](#training)).
   - **Quantified**: it has a daily goal, at least or at most a target value, with an optional unit (up to 10 characters). For example at least 10000 steps, or at most 2200 kcal.
   The tracking type cannot be changed later. The goals color the weekly summary in the month view.
 - **Mark a habit as done today**: check the box next to it. For a Quantified habit, a dialog asks for the amount (filled in with the target) and optional notes. For a habit with labels, the dialog asks for the labels: type a new one and press Enter, or click one you used before. Uncheck the box to remove today's entry. If today is marked ✗ in the month view, checking the box changes it to done.
@@ -98,6 +98,16 @@ The **Habits** page is for creating and managing habits and shows streak statist
 - **See past entries**: click the habit's name. The details page shows the statistics and all entries, newest first, and can be limited with From and To dates. To change an entry, tap its cell in the month view.
 - **Change a habit**: the menu → **Edit**, or the pencil on the details page. Turning off **Active** hides the habit from the list and keeps its history; **Show inactive** shows it again.
 - **Delete a habit**: the menu → **Delete**. This deletes all its entries as well.
+
+### Training
+
+Open **Workouts** or **Workout types** in the sidebar, under Training.
+
+- **Workout types** are the workouts you do, for example "Gym push power". Each has a name (2 to 40 characters), a kind (Strength, Cardio or Mobility) and the muscle groups it trains (Chest, Shoulders, Biceps, Triceps, Forearms, Upper back, Lower back, Core, Glutes, Quadriceps, Hamstrings, Calves; optional). Create them with **New type**, on the Workout types page or in the Log workout dialog.
+- **Log a workout**: **Log workout**. Choose the date (up to today) and the type; the duration in minutes and notes (up to 500 characters) are optional. You can log several workouts on one day. Change or delete a workout with the menu (⋮) in the log.
+- **Statistics**: the Workouts page shows, for the chosen period (this week, last week, this month, …, or custom dates) and optionally one type: the number of workouts, days with a workout, the average per week, the total time, and the workouts by kind, by type and by muscle group. A workout counts for every muscle group of its type; if you change a type's muscle groups, the statistics of its past workouts change too.
+- **A type you no longer do**: edit it and turn off **Active**. It is then not offered for new workouts, and its workouts stay in the log and the statistics. A type with workouts cannot be deleted.
+- **Training in the habit lists**: create a Binary habit with **Filled in from workouts** turned on (only when creating, and only one habit). It is always first in the habit lists and on the dashboard, and cannot be moved. A day with a workout is done and shows the workout names in the month view; a past day without a workout counts as not done (a rest day). Today stays open until you log a workout. You cannot fill in its days by hand: checking its box, or tapping one of its cells, opens Log workout for that day. The weekly goal works as for other habits, for example at least 4 days per week.
 
 ### To-do
 
@@ -117,11 +127,12 @@ Open **To-do** in the sidebar.
 Open **Settings** in the sidebar.
 
 - **Change your password**: enter the current password and the new one (at least 6 characters) twice. Devices that are already signed in stay signed in until their session ends.
-- **Export**: choose a period (all dates, this month, last month, this year, last year, or custom dates) and **Download**. The file is a JSON file with all your habits and their entries in that period, and all your to-dos, including archived ones (the period does not apply to to-dos). Keep it as a backup.
+- **Export**: choose a period (all dates, this week, last week, this month, last month, this year, last year, or custom dates) and **Download**. The file is a JSON file with all your habits and their entries and your workouts in that period, and all your workout types and to-dos, including archived to-dos (the period does not apply to them). Keep it as a backup.
 - **Import**: **Choose file** and pick a file exported from this app. The page shows what is in it. Choose which period of the file to import, and whether an entry in the file replaces an entry you already have on the same date (otherwise your entry is kept). Then **Import**.
   - Habits are matched by name. A habit you do not have is created as it is in the file. A habit you have keeps its settings; only its entries are imported.
   - A habit in the file with the same name as one of yours but another tracking type (for example Binary and Quantified) is not imported. The page names it.
   - To-dos are all imported, whatever the period. A to-do with the same title and creation time as one you have is the same to-do: it is replaced when you chose to replace, otherwise kept. A to-do in the file that was archived more than 7 days ago is deleted after the import.
+  - Workout types are matched by name; a type you do not have is created. Workouts in the period are imported; a workout with the same type, date and creation time as one you have is the same workout (replaced or kept, as for to-dos). The habit filled in from workouts is not imported when you already have one.
   - The import is complete or nothing is imported. A file can be up to 20 MB.
 
 ### API browser

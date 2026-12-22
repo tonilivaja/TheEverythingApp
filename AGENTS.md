@@ -2,7 +2,7 @@
 
 Guidance for AI coding agents working in this repository.
 
-TheEverythingApp is a single-user personal assistant hobby app (habits, bills, goals, body log, and more): a .NET 10 Web API backed by PostgreSQL, targeting Azure. The frontend is Blazor WebAssembly, served by the API; it has the app shell, login and register, the dashboard, the Habits pages, the To-do pages and Settings. It replaced a React + TypeScript client that was removed on 2026-12-01.
+TheEverythingApp is a single-user personal assistant hobby app (habits, bills, goals, body log, and more): a .NET 10 Web API backed by PostgreSQL, targeting Azure. The frontend is Blazor WebAssembly, served by the API; it has the app shell, login and register, the dashboard, the Habits pages, the Workouts pages, the To-do pages and Settings. It replaced a React + TypeScript client that was removed on 2026-12-01.
 
 ## Project context lives in a skill
 
@@ -47,7 +47,7 @@ When the skill and the code disagree, trust the code and fix the skill.
 These are covered in full by the skill; they are repeated here because getting them wrong breaks things quickly.
 
 - **Projects**: the code is in `src/`: four backend projects (`Contracts`, `Application`, `Infrastructure`, `WebAPI`) and the frontend `Web`. `tests/` is empty.
-- **Frontend**: `Web` is Blazor WebAssembly (PWA) with MudBlazor. The WebAPI serves it from the same origin, and it references only `Contracts`, for the DTOs. The app shell, the auth pages, the dashboard, the Habits pages, the To-do pages and Settings exist; open items are in [roadmap.md](.github/skills/theeverythingapp/references/roadmap.md#status).
+- **Frontend**: `Web` is Blazor WebAssembly (PWA) with MudBlazor. The WebAPI serves it from the same origin, and it references only `Contracts`, for the DTOs. The app shell, the auth pages, the dashboard, the Habits pages, the Workouts pages, the To-do pages and Settings exist; open items are in [roadmap.md](.github/skills/theeverythingapp/references/roadmap.md#status).
 - **Auth is cookie-based**: login sets an httpOnly `jwt` cookie and the API reads the token only from that cookie. The token is never in a response body, and an `Authorization: Bearer` header is ignored.
 - **Local dev**: start the API with `--launch-profile https` (`https://localhost:7126`). The frontend is at `https://localhost:7126/`. The Scalar UI at `https://localhost:7126/scalar/v1` calls the API directly.
 - **Prerequisites and first-time setup** (.NET 10 SDK, Docker Desktop, the `dotnet-ef` tool, the trusted HTTPS dev certificate) are in [`README.md`](README.md).

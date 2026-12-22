@@ -1212,6 +1212,147 @@ button.todo-title:hover {
 	}
 }
 
+/* ── Workouts (Features/Workouts) ─────────────────────────────────────── */
+
+.workout-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 12px 16px;
+	margin-bottom: 20px;
+}
+
+/* By kind, by workout, by muscle group: three cards side by side, stacked on narrow screens. */
+.workout-stats {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 16px;
+	align-items: start;
+}
+
+@media (max-width: 959.98px) {
+	.workout-stats {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.stat-card {
+	padding: 12px 16px 14px;
+}
+
+.stat-card-header {
+	margin-bottom: 8px;
+	color: var(--mud-palette-text-secondary);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.stat-card-empty {
+	font-size: 0.8125rem;
+	color: var(--mud-palette-text-secondary);
+}
+
+/* A label, a bar relative to the largest value in the card, and the count. */
+.stat-bar-row {
+	display: grid;
+	grid-template-columns: minmax(0, 7fr) minmax(0, 5fr) 32px;
+	align-items: center;
+	column-gap: 10px;
+	padding: 3px 0;
+	font-size: 0.8125rem;
+}
+
+.stat-bar-row.zero {
+	color: var(--mud-palette-text-disabled);
+}
+
+.stat-bar-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.stat-bar-track {
+	height: 6px;
+	border-radius: 3px;
+	background: var(--mud-palette-background-gray);
+	overflow: hidden;
+}
+
+.stat-bar {
+	display: block;
+	height: 100%;
+	border-radius: 3px;
+	background: var(--mud-palette-primary);
+}
+
+.stat-bar-value {
+	text-align: right;
+	font-weight: 600;
+}
+
+.stat-bar-note {
+	grid-column: 1 / -1;
+	margin-top: -2px;
+	font-size: 0.6875rem;
+	color: var(--mud-palette-text-secondary);
+}
+
+.workout-table td {
+	vertical-align: top;
+}
+
+.workout-table tr.inactive td {
+	opacity: 0.6;
+}
+
+.workout-notes {
+	min-width: 160px;
+	white-space: pre-line;
+	color: var(--mud-palette-text-secondary);
+}
+
+.nowrap {
+	white-space: nowrap;
+}
+
+.table-strong {
+	font-weight: 600;
+}
+
+/* On phones the workout tables drop columns; their values are shown under the name instead. */
+.workout-table .phone-only {
+	display: none;
+}
+
+@media (max-width: 599.98px) {
+	.workout-table .hide-phone {
+		display: none;
+	}
+
+	.workout-table .phone-only {
+		display: block;
+	}
+
+	.workout-notes {
+		min-width: 0;
+	}
+}
+
+/* The workout type dialog: the muscle groups in two or three columns. */
+.muscle-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	margin-top: 4px;
+}
+
+/* The same top as the outlined select next to it. */
+.workout-new-type {
+	margin-top: 8px;
+	height: 38px;
+	flex-shrink: 0;
+}
+
 /* ── Template: error banner and loading indicator ─────────────────────── */
 
 #blazor-error-ui {

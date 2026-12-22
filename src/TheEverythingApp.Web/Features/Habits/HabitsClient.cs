@@ -72,13 +72,16 @@ public class HabitsClient
 		if (to.HasValue)
 			query.Add($"to={LocalDate.ToQuery(to.Value)}");
 
-		var url = $"api/habits/{habitId}/entries" + (query.Count > 0 ? "?" + string.Join("&", query) : "");
+		// 'today' decides up to which day a day without a workout is not done (the habit linked to workouts).
+		query.Add($"today={LocalDate.ToQuery(LocalDate.Today)}");
+		var url = $"api/habits/{habitId}/entries?" + string.Join("&", query);
 		return GetAsync<List<HabitEntryResponse>>(url);
 	}
 
 	// Entries of all habits from 'from' to 'to', both included.
 	public Task<List<HabitEntryResponse>> GetAllEntriesAsync(DateOnly from, DateOnly to) =>
-		GetAsync<List<HabitEntryResponse>>($"api/habits/entries?from={LocalDate.ToQuery(from)}&to={LocalDate.ToQuery(to)}");
+		GetAsync<List<HabitEntryResponse>>(
+			$"api/habits/entries?from={LocalDate.ToQuery(from)}&to={LocalDate.ToQuery(to)}&today={LocalDate.ToQuery(LocalDate.Today)}");
 
 	// Labels used before in the habit's entries, most used first.
 	public Task<List<string>> GetLabelsAsync(int habitId) =>

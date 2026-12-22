@@ -25,13 +25,21 @@ else
 		<Actions>
 			<MudButton StartIcon="@Icons.Material.Rounded.Edit" Variant="Variant.Outlined" OnClick="EditAsync">Edit</MudButton>
 			<MudButton StartIcon="@Icons.Material.Rounded.Delete" Variant="Variant.Outlined" Color="Color.Error" OnClick="DeleteAsync">Delete</MudButton>
-			<MudButton StartIcon="@Icons.Material.Rounded.EventAvailable" Variant="Variant.Filled" Color="Color.Primary"
-				OnClick="LogEntryAsync" Disabled="!_habit.IsActive">Log entry</MudButton>
+			@if (_habit.LinkedToWorkouts)
+			{
+				<MudButton StartIcon="@Icons.Material.Rounded.FitnessCenter" Variant="Variant.Filled" Color="Color.Primary"
+					OnClick="LogWorkoutAsync">Log workout</MudButton>
+			}
+			else
+			{
+				<MudButton StartIcon="@Icons.Material.Rounded.EventAvailable" Variant="Variant.Filled" Color="Color.Primary"
+					OnClick="LogEntryAsync" Disabled="!_habit.IsActive">Log entry</MudButton>
+			}
 		</Actions>
 	</PageHeader>
 
 	<dl class="facts mb-5">
-		<div><dt>Type</dt><dd>@_habit.TrackingType</dd></div>
+		<div><dt>Type</dt><dd>@(_habit.LinkedToWorkouts ? "Filled in from the workouts" : _habit.TrackingType.ToString())</dd></div>
 		<div><dt>Goal</dt><dd>@(HabitText.Goal(_habit) ?? "None")</dd></div>
 		<div><dt>Status</dt><dd>@(_habit.IsActive ? "Active" : "Inactive")</dd></div>
 		<div><dt>Created</dt><dd>@HabitText.Date(DateOnly.FromDateTime(_habit.CreatedAt.ToLocalTime()))</dd></div>
@@ -85,9 +93,9 @@ else
 				{
 					<MudTh>Amount</MudTh>
 				}
-				@if (_habit.UsesLabels)
+				@if (_habit.UsesLabels || _habit.LinkedToWorkouts)
 				{
-					<MudTh>Labels</MudTh>
+					<MudTh>@(_habit.LinkedToWorkouts ? "Workouts" : "Labels")</MudTh>
 				}
 				<MudTh>Notes</MudTh>
 				<MudTh></MudTh>
@@ -104,19 +112,29 @@ else
 				{
 					<MudTd DataLabel="Amount">@HabitText.Value(context.ActualValue, _habit)</MudTd>
 				}
-				@if (_habit.UsesLabels)
+				@if (_habit.UsesLabels || _habit.LinkedToWorkouts)
 				{
-					<MudTd DataLabel="Labels">@string.Join(", ", context.Labels)</MudTd>
+					<MudTd DataLabel="@(_habit.LinkedToWorkouts ? "Workouts" : "Labels")">@string.Join(", ", context.Labels)</MudTd>
 				}
 				<MudTd DataLabel="Notes" Style="white-space: pre-wrap">@context.Notes</MudTd>
 				<MudTd Style="text-align: right">
-					<MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small" OnClick="() => DeleteEntryAsync(context)"
-						aria-label="Delete entry" title="Delete entry" />
+					@if (!_habit.LinkedToWorkouts)
+					{
+						<MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small" OnClick="() => DeleteEntryAsync(context)"
+							aria-label="Delete entry" title="Delete entry" />
+					}
 				</MudTd>
 			</RowTemplate>
 		</MudTable>
 		<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
-			@_entries.Count @(_entries.Count == 1 ? "entry" : "entries"). To change an entry, tap its cell in the <a href="habits/month">month view</a>.
+			@if (_habit.LinkedToWorkouts)
+			{
+				<text>@_entries.Count @(_entries.Count == 1 ? "day" : "days") with a workout. Days without a workout count as not done. Workouts are changed on the <a href="workouts">Workouts</a> page.</text>
+			}
+			else
+			{
+				<text>@_entries.Count @(_entries.Count == 1 ? "entry" : "entries"). To change an entry, tap its cell in the <a href="habits/month">month view</a>.</text>
+			}
 		</MudText>
 	}
 }
@@ -158,11 +176,13 @@ else
 		}
 	}
 
+	// For the habit linked to workouts, only the days with a workout are listed; every other past day is not done.
 	private async Task LoadEntriesAsync()
 	{
-		_entries = await Habits.GetEntriesAsync(Id,
+		var entries = await Habits.GetEntriesAsync(Id,
 			_from.HasValue ? DateOnly.FromDateTime(_from.Value) : null,
 			_to.HasValue ? DateOnly.FromDateTime(_to.Value) : null);
+		_entries = _habit?.LinkedToWorkouts == true ? entries.Where(e => e.IsDone).ToList() : entries;
 	}
 
 	private async Task FromChangedAsync(DateTime? value)
@@ -188,6 +208,15 @@ else
 		{
 			_entries = [];
 			Snackbar.Add(ex.Message, Severity.Error);
+		}
+	}
+
+	private async Task LogWorkoutAsync()
+	{
+		if (await HabitActions.LogWorkoutAsync(Dialogs, LocalDate.Today))
+		{
+			Snackbar.Add("Workout saved.", Severity.Success);
+			await LoadAsync();
 		}
 	}
 
