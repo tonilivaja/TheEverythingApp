@@ -6,17 +6,19 @@
 
 <PageTitle>Register</PageTitle>
 
-<MudPaper Class="pa-6 mx-auto mt-4" MaxWidth="400px">
-	<MudText Typo="Typo.h5" GutterBottom="true">Register</MudText>
+<div class="auth-page">
+<MudPaper Class="auth-card" Outlined="true">
+	<MudText Typo="Typo.h5">Register</MudText>
+	<MudText Typo="Typo.body2" Class="mud-text-secondary mb-5">Create the account for this app.</MudText>
 
 	<EditForm Model="_model" OnValidSubmit="SubmitAsync">
 		<DataAnnotationsValidator />
 
-		<MudTextField @bind-Value="_model.Username" For="@(() => _model.Username)" Label="Username"
+		<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Username" For="@(() => _model.Username)" Label="Username"
 			HelperText="3 to 15 characters" AutoFocus="true" autocomplete="username" Class="mb-3" />
-		<MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Password"
+		<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Password"
 			HelperText="At least 6 characters" InputType="InputType.Password" autocomplete="new-password" Class="mb-3" />
-		<MudTextField @bind-Value="_model.ConfirmPassword" For="@(() => _model.ConfirmPassword)" Label="Confirm password"
+		<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.ConfirmPassword" For="@(() => _model.ConfirmPassword)" Label="Confirm password"
 			InputType="InputType.Password" autocomplete="new-password" Class="mb-3" />
 
 		@if (_error is not null)
@@ -28,10 +30,11 @@
 			FullWidth="true" Disabled="_busy">Register</MudButton>
 	</EditForm>
 
-	<MudText Class="mt-4">
+	<MudText Typo="Typo.body2" Class="mt-4 mud-text-secondary">
 		Already registered? <MudLink Href="@LoginHref">Sign in</MudLink>
 	</MudText>
 </MudPaper>
+</div>
 
 @code {
 	[CascadingParameter]

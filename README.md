@@ -62,20 +62,33 @@ The same address serves the frontend: open `https://localhost:7126/`. When Visua
 3. Later, sign in with the same username and password.
 4. The app bar shows your username and a sign-out button. The menu button opens the navigation drawer.
 
+The app is light or dark depending on the setting of your device, and switches when that setting changes.
+
 You stay signed in for 24 hours. After that, the app shows the sign-in page again. In the app installed on the iPhone home screen, you sign in once separately, because it does not share cookies with Safari.
 
 ### Habits
 
-Open **Habits** in the navigation drawer. All dates are the local date of the device you use.
+Open **Month view** or **Habits** in the navigation drawer. All dates are the local date of the device you use, and are written as 22.12.2026., whatever the language of the browser.
+
+**Month view** is a table like a spreadsheet: one row per day, one column per habit, and a summary row after every week.
+
+- A week runs Monday to Sunday and belongs to the month of its Monday. For example, December 2026 starts on Monday 7 December (1 to 6 December are in November), and its last week runs to Sunday 3 January 2027. ‹ and › switch months; **Today** goes back to the current month.
+- **Tap a cell** to fill in a day. For a habit done or not done (without labels), each tap changes the cell: empty → ✓ (done) → ✗ (not done) → empty. For an amount or labels a dialog opens; the amount starts empty, and a habit with labels has a Done / Not done choice. Tap a filled cell to change or delete the entry. Days after today cannot be filled in.
+- For an amount, enter 0 on a day with nothing to report: the week's average is shown only when all 7 days have a value. Until then the summary says how many days are missing, and past days without a value show "–".
+- Mark every day of a done or not done habit with ✓ or ✗. A finished week with days left empty shows how many are missing instead of a color.
+- **Summary colors**: green when the goal is met, red when it is not. The current week has no color, except when the result is already certain: for example an "at least 4 days" goal is green after the 4th ✓ and red after the 4th ✗, and an "at most 2 days" limit is red after the 3rd ✓. A habit without a goal has no color. Hover over a summary cell for an explanation.
+- The table scrolls sideways on a phone; the day column and the habit names stay in place. The current month opens at today's row.
+
+The **Habits** page is for creating and managing habits and shows streak statistics:
 
 - **Create a habit**: **New habit**. Enter a name (2 to 25 characters), an optional description (up to 50 characters), and a tracking type:
   - **Binary**: you either did it or you did not. It can have a weekly goal: at least or at most a number of days per week, for example at least 4 trainings. Turn on **Record labels** to note what you did each day, for example "Push" or "Legs" for training, or several supplements for one day.
   - **Quantified**: it has a daily goal, at least or at most a target value, with an optional unit (up to 10 characters). For example at least 10000 steps, or at most 2200 kcal.
-  The tracking type cannot be changed later. The goals will be used by the month view, which is not built yet.
-- **Mark a habit as done today**: check the box next to it. For a Quantified habit, a dialog asks for the amount (filled in with the target) and optional notes. For a habit with labels, the dialog asks for the labels: type a new one and press Enter, or click one you used before. Uncheck the box to remove today's entry.
+  The tracking type cannot be changed later. The goals color the weekly summary in the month view.
+- **Mark a habit as done today**: check the box next to it. For a Quantified habit, a dialog asks for the amount (filled in with the target) and optional notes. For a habit with labels, the dialog asks for the labels: type a new one and press Enter, or click one you used before. Uncheck the box to remove today's entry. If today is marked ✗ in the month view, checking the box changes it to done. Streaks and percentages count only days marked done.
 - **Log an entry for another day, or with notes**: the menu (⋮) next to the habit → **Log entry**. You can choose any date up to today. Each habit can have one entry per day.
 - **See statistics**: each habit shows its current and longest streak, the number of completions, and the completion rate for the last 7 and 30 days.
-- **See past entries**: click the habit's name. The details page shows the statistics and all entries, newest first, and can be limited with From and To dates. An entry cannot be changed; delete it and log it again.
+- **See past entries**: click the habit's name. The details page shows the statistics and all entries, newest first, and can be limited with From and To dates. To change an entry, tap its cell in the month view.
 - **Change a habit**: the menu → **Edit**, or the pencil on the details page. Turning off **Active** hides the habit from the list and keeps its history; **Show inactive** shows it again.
 - **Delete a habit**: the menu → **Delete**. This deletes all its entries as well.
 

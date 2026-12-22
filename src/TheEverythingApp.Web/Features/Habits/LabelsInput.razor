@@ -11,7 +11,7 @@
 	}
 
 	<div class="d-flex align-center gap-2">
-		<MudTextField T="string" @bind-Value="_newLabel" Label="Add label" Immediate="true" MaxLength="30"
+		<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" T="string" @bind-Value="_newLabel" Label="Add label" Immediate="true" MaxLength="30"
 			OnKeyDown="OnKeyDownAsync" Disabled="Labels.Count >= MaxLabels" />
 		<MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="AddNewAsync" aria-label="Add label"
 			Disabled="string.IsNullOrWhiteSpace(_newLabel) || Labels.Count >= MaxLabels" />

@@ -120,6 +120,10 @@ namespace TheEverythingApp.Infrastructure.Migrations
                     b.Property<int>("HabitId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.PrimitiveCollection<List<string>>("Labels")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

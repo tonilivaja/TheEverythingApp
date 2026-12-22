@@ -4,7 +4,7 @@
 
 1. **Habits** ✅ — done
 2. **Frontend (Blazor)** ✅ — done 2026-12-22 for the implemented features; see [Status](#status) below
-3. **Habits month view** — in progress; see [Habits month view](#habits-month-view) below. Then the visual theme, then deployment to Azure
+3. **Habits month view and visual theme** ✅ — done 2026-12-22; see [Habits month view](#habits-month-view) below. Next: deployment to Azure
 4. **Tests** — unit + integration test projects (tests/ folder, empty)
 
 ## Frontend (Blazor)
@@ -59,7 +59,6 @@ On 2026-12-01 the owner decided to build the frontend with Blazor and removed th
 Everything the removed React client had is built, plus what the API supported but React did not (see [features.md](./features.md#frontend)). Still open:
 
 - The page title in the top bar. The top bar shows the app name
-- Editing an entry. The API endpoint exists (2026-12-22); the month view adds it to the app
 
 ## Habits month view
 
@@ -69,9 +68,9 @@ Decided 2026-12-22. The owner tracks habits in an Excel file: one tab per month,
 
 | Step | State |
 |---|---|
-| 1. Backend: goal direction, weekly goal days, labels on entries, migration `AddHabitGoalsAndLabels`, `GET /api/habits/entries`, `GET .../labels`, `PUT .../entries/{entryId}`; goal and label fields in the habit and entry dialogs | Done 2026-12-22 (migration created, not applied to the owner's database) |
-| 2. Month page: week tables, ‹ › navigation, cell editing, colored summary row | Not started |
-| 3. Visual theme for the whole app | Not started |
+| 1. Backend: goal direction, weekly goal days, labels on entries, migration `AddHabitGoalsAndLabels`, `GET /api/habits/entries`, `GET .../labels`, `PUT .../entries/{entryId}`; goal and label fields in the habit and entry dialogs | Done 2026-12-22 (migration applied to the owner's database) |
+| 2. Month page `/habits/month`: one table per month with week summary rows, ‹ › navigation, cell editing, colored summary row | Done 2026-12-22 (see [features.md](./features.md#habits-pages)) |
+| 3. Visual theme for the whole app: palette, dark mode following the device, system font, flat top bar and drawer (see [conventions.md](./conventions.md#frontend)) | Done 2026-12-22 |
 
 ### Goal types (from the owner's habits)
 
@@ -87,11 +86,11 @@ Average and total are enough for now; no "number of days reaching a daily goal" 
 ### Rules
 
 - Weeks run Monday to Sunday. A week belongs to the month in which its Monday falls, including the days that are in the next month. Example: the week of Monday 2026-12-28 belongs to December, including 2027-01-01 to 2027-01-03; December 2026 starts with the week of Monday 2026-12-07, because 2026-12-01 to 2026-12-06 belong to November's last week
-- Binary: a day without an entry counts as not done. The summary is the number of days done out of 7
+- Binary (changed 2026-12-22): each day is done (✓), not done (✗), or not filled in yet; both ✓ and ✗ are stored entries (`HabitEntry.IsDone`). The summary is the number of days done out of 7. A finished week with days not filled in shows how many are missing, like Quantified, unless the result is already certain
 - Quantified: the summary of a week is shown only when all 7 days have a value. Until then it shows how many days are missing. A day with nothing to report is entered as 0
-- The current week is neutral (no color). It turns green early when the result can no longer change to red: an "at least" Binary habit that has reached its goal. An "at most" Binary habit that is already over its limit turns red early
+- The current week is neutral (no color). A Binary habit gets its color early when the days not filled in can no longer change the result: "at least" is green once the goal is reached and red once too many days are ✗; "at most" is red once the limit is exceeded and green once enough days are ✗
 - Finished weeks are green or red. A habit without a goal shows the summary without a color
-- The page has ‹ › buttons for the previous and next month. On the iPhone the table scrolls sideways with the day column fixed; the owner has 5 to 10 habits
+- The page has ‹ › buttons for the previous and next month. The month is one table with a summary row after each week, so the habit names stay visible while scrolling. On the iPhone the table scrolls sideways with the day column fixed; the owner has 5 to 10 habits
 - The current Habits list page stays for creating, editing and deleting habits and for the streak statistics, unless the owner decides otherwise when the month page exists
 
 ## Planned Feature Domains

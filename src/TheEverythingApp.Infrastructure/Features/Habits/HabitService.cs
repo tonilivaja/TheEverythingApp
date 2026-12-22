@@ -115,13 +115,16 @@ public class HabitService : IHabitService
 			throw new InvalidOperationException(
 				$"An entry for {request.CompletedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} already exists.");
 
+		var isDone = habit.TrackingType == TrackingType.Quantified || request.IsDone;
+
 		var entry = new HabitEntry
 		{
 			HabitId = habitId,
 			CompletedAt = request.CompletedAt,
 			ActualValue = request.ActualValue,
 			Notes = request.Notes,
-			Labels = habit.UsesLabels ? NormalizeLabels(request.Labels) : []
+			Labels = habit.UsesLabels && isDone ? NormalizeLabels(request.Labels) : [],
+			IsDone = isDone
 		};
 
 		_context.HabitEntries.Add(entry);
@@ -139,9 +142,12 @@ public class HabitService : IHabitService
 		if (entry is null)
 			return null;
 
+		var isDone = entry.Habit.TrackingType == TrackingType.Quantified || request.IsDone;
+
 		entry.ActualValue = request.ActualValue;
 		entry.Notes = request.Notes;
-		entry.Labels = entry.Habit.UsesLabels ? NormalizeLabels(request.Labels) : [];
+		entry.Labels = entry.Habit.UsesLabels && isDone ? NormalizeLabels(request.Labels) : [];
+		entry.IsDone = isDone;
 
 		await _context.SaveChangesAsync();
 
@@ -229,7 +235,7 @@ public class HabitService : IHabitService
 
 		var allDates = await _context.HabitEntries
 			.AsNoTracking()
-			.Where(e => e.HabitId == habitId)
+			.Where(e => e.HabitId == habitId && e.IsDone)
 			.Select(e => e.CompletedAt)
 			.ToListAsync();
 
@@ -257,7 +263,7 @@ public class HabitService : IHabitService
 
 		var datesByHabit = (await _context.HabitEntries
 			.AsNoTracking()
-			.Where(e => habitIds.Contains(e.HabitId))
+			.Where(e => habitIds.Contains(e.HabitId) && e.IsDone)
 			.Select(e => new { e.HabitId, e.CompletedAt })
 			.ToListAsync())
 			.ToLookup(e => e.HabitId, e => e.CompletedAt);
@@ -276,6 +282,7 @@ public class HabitService : IHabitService
 
 	// ── HELPERS ───────────────────────────────────────────────────────────────
 
+	// allDates: the dates of the done entries. todayEntry: today's entry, done or not done.
 	private static HabitStatsResponse BuildStats(
 		Habit habit, IList<DateOnly> allDates, HabitEntry? todayEntry, DateOnly referenceDate)
 	{
@@ -289,7 +296,7 @@ public class HabitService : IHabitService
 			LongestStreak: CalculateLongestStreak(allDates),
 			CompletionRateLast7Days: CalculateCompletionRate(dateSet, referenceDate, 7),
 			CompletionRateLast30Days: CalculateCompletionRate(dateSet, referenceDate, 30),
-			CompletedToday: todayEntry is not null,
+			CompletedToday: todayEntry is { IsDone: true },
 			TodayEntry: todayEntry is null ? null : ToEntryResponse(todayEntry));
 	}
 
@@ -360,5 +367,5 @@ public class HabitService : IHabitService
 		h.GoalDirection, h.WeeklyGoalDays, h.UsesLabels);
 
 	private static HabitEntryResponse ToEntryResponse(HabitEntry e) => new(
-		e.Id, e.HabitId, e.CompletedAt, e.ActualValue, e.Notes, e.Labels);
+		e.Id, e.HabitId, e.CompletedAt, e.ActualValue, e.Notes, e.Labels, e.IsDone);
 }

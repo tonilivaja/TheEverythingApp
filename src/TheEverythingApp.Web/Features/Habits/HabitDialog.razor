@@ -7,14 +7,14 @@
 		<EditForm id="habit-form" Model="_model" OnValidSubmit="SaveAsync">
 			<DataAnnotationsValidator />
 
-			<MudTextField @bind-Value="_model.Name" For="@(() => _model.Name)" Label="Name"
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Name" For="@(() => _model.Name)" Label="Name"
 				HelperText="2 to 25 characters" AutoFocus="true" Class="mb-3" />
-			<MudTextField @bind-Value="_model.Description" For="@(() => _model.Description)" Label="Description"
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Description" For="@(() => _model.Description)" Label="Description"
 				HelperText="Optional, up to 50 characters" Class="mb-3" />
 
 			@if (Habit is null)
 			{
-				<MudSelect T="TrackingType" @bind-Value="_model.TrackingType" Label="Tracking type"
+				<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="TrackingType" @bind-Value="_model.TrackingType" Label="Tracking type"
 					HelperText="Cannot be changed later" Class="mb-3">
 					<MudSelectItem Value="TrackingType.Binary">Binary: done or not done</MudSelectItem>
 					<MudSelectItem Value="TrackingType.Quantified">Quantified: with an amount, for example 5 km</MudSelectItem>
@@ -22,7 +22,7 @@
 			}
 			else
 			{
-				<MudTextField T="string" Value="@_model.TrackingType.ToString()" Label="Tracking type" ReadOnly="true"
+				<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" T="string" Value="@_model.TrackingType.ToString()" Label="Tracking type" ReadOnly="true"
 					HelperText="Cannot be changed" Class="mb-3" />
 			}
 
@@ -30,13 +30,13 @@
 			{
 				<MudText Typo="Typo.subtitle2" Class="mt-2">Daily goal</MudText>
 				<div class="d-flex gap-3 mb-3">
-					<MudSelect T="GoalDirection" @bind-Value="_model.GoalDirection" Label="Goal" Style="min-width: 110px">
+					<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="GoalDirection" @bind-Value="_model.GoalDirection" Label="Goal" Style="min-width: 110px">
 						<MudSelectItem Value="GoalDirection.AtLeast">At least</MudSelectItem>
 						<MudSelectItem Value="GoalDirection.AtMost">At most</MudSelectItem>
 					</MudSelect>
-					<MudNumericField @bind-Value="_model.TargetValue" For="@(() => _model.TargetValue)" Label="Target"
+					<MudNumericField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.TargetValue" For="@(() => _model.TargetValue)" Label="Target"
 						Min="0m" Format="0.##" HideSpinButtons="true" />
-					<MudTextField @bind-Value="_model.TargetUnit" For="@(() => _model.TargetUnit)" Label="Unit"
+					<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.TargetUnit" For="@(() => _model.TargetUnit)" Label="Unit"
 						HelperText="Up to 10 characters" />
 				</div>
 				<MudText Typo="Typo.caption" Class="d-block mb-3">The weekly summary compares the average per day with the target.</MudText>
@@ -45,11 +45,11 @@
 			{
 				<MudText Typo="Typo.subtitle2" Class="mt-2">Weekly goal</MudText>
 				<div class="d-flex gap-3 mb-1">
-					<MudSelect T="GoalDirection" @bind-Value="_model.GoalDirection" Label="Goal" Style="min-width: 110px">
+					<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="GoalDirection" @bind-Value="_model.GoalDirection" Label="Goal" Style="min-width: 110px">
 						<MudSelectItem Value="GoalDirection.AtLeast">At least</MudSelectItem>
 						<MudSelectItem Value="GoalDirection.AtMost">At most</MudSelectItem>
 					</MudSelect>
-					<MudNumericField @bind-Value="_model.WeeklyGoalDays" For="@(() => _model.WeeklyGoalDays)" Label="Days per week"
+					<MudNumericField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.WeeklyGoalDays" For="@(() => _model.WeeklyGoalDays)" Label="Days per week"
 						HelperText="Optional, 1 to 7" Min="1" Max="7" />
 				</div>
 				<MudSwitch T="bool" @bind-Value="_model.UsesLabels" Label="Record labels" Color="Color.Primary" />

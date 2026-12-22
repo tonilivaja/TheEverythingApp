@@ -6,8 +6,6 @@
 
 <PageTitle>@(_habit?.Name ?? "Habit")</PageTitle>
 
-<MudButton Href="habits" StartIcon="@Icons.Material.Filled.ArrowBack" Variant="Variant.Text" Class="mb-2">Habits</MudButton>
-
 @if (_loadError is not null)
 {
 	<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
@@ -23,32 +21,23 @@ else if (_habit is null || _stats is null)
 }
 else
 {
-	<div class="d-flex align-center flex-wrap gap-2 mb-1">
-		<MudText Typo="Typo.h4" Class="flex-grow-1">@_habit.Name</MudText>
-		<MudButton StartIcon="@Icons.Material.Filled.EventAvailable" Variant="Variant.Filled" Color="Color.Primary"
-			OnClick="LogEntryAsync" Disabled="!_habit.IsActive">Log entry</MudButton>
-		<MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="EditAsync" aria-label="Edit" title="Edit" />
-		<MudIconButton Icon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync" aria-label="Delete" title="Delete" />
-	</div>
+	<PageHeader Title="@_habit.Name" Subtitle="@_habit.Description" BackHref="habits" BackText="Habits">
+		<Actions>
+			<MudButton StartIcon="@Icons.Material.Rounded.Edit" Variant="Variant.Outlined" OnClick="EditAsync">Edit</MudButton>
+			<MudButton StartIcon="@Icons.Material.Rounded.Delete" Variant="Variant.Outlined" Color="Color.Error" OnClick="DeleteAsync">Delete</MudButton>
+			<MudButton StartIcon="@Icons.Material.Rounded.EventAvailable" Variant="Variant.Filled" Color="Color.Primary"
+				OnClick="LogEntryAsync" Disabled="!_habit.IsActive">Log entry</MudButton>
+		</Actions>
+	</PageHeader>
 
-	<div class="d-flex flex-wrap gap-1 mb-2">
-		<MudChip T="string" Size="Size.Small">@_habit.TrackingType</MudChip>
-		@if (!_habit.IsActive)
-		{
-			<MudChip T="string" Size="Size.Small">Inactive</MudChip>
-		}
-		@if (HabitText.Goal(_habit) is { } goal)
-		{
-			<MudChip T="string" Size="Size.Small">Goal: @goal</MudChip>
-		}
-	</div>
-	@if (!string.IsNullOrEmpty(_habit.Description))
-	{
-		<MudText Class="mb-2">@_habit.Description</MudText>
-	}
-	<MudText Typo="Typo.caption" Class="d-block mb-4">Created @HabitText.Date(DateOnly.FromDateTime(_habit.CreatedAt.ToLocalTime()))</MudText>
+	<dl class="facts mb-5">
+		<div><dt>Type</dt><dd>@_habit.TrackingType</dd></div>
+		<div><dt>Goal</dt><dd>@(HabitText.Goal(_habit) ?? "None")</dd></div>
+		<div><dt>Status</dt><dd>@(_habit.IsActive ? "Active" : "Inactive")</dd></div>
+		<div><dt>Created</dt><dd>@HabitText.Date(DateOnly.FromDateTime(_habit.CreatedAt.ToLocalTime()))</dd></div>
+	</dl>
 
-	<MudGrid Spacing="2" Class="mb-4">
+	<MudGrid Spacing="3" Class="mb-6">
 		<StatTile Label="Done today" Value="@(_stats.CompletedToday ? "Yes" : "No")" />
 		<StatTile Label="Current streak" Value="@_stats.CurrentStreak.ToString()" />
 		<StatTile Label="Longest streak" Value="@_stats.LongestStreak.ToString()" />
@@ -57,10 +46,12 @@ else
 		<StatTile Label="Last 30 days" Value="@HabitText.Percent(_stats.CompletionRateLast30Days)" />
 	</MudGrid>
 
-	<MudText Typo="Typo.h6" Class="mb-2">History</MudText>
-	<div class="d-flex flex-wrap align-center gap-3 mb-2">
-		<MudDatePicker Date="_from" DateChanged="FromChangedAsync" Label="From" Clearable="true" MaxDate="DateTime.Today" Style="max-width: 180px" />
-		<MudDatePicker Date="_to" DateChanged="ToChangedAsync" Label="To" Clearable="true" MaxDate="DateTime.Today" Style="max-width: 180px" />
+	<div class="section-header">
+		<MudText Typo="Typo.h6">History</MudText>
+		<div class="d-flex flex-wrap align-center gap-2">
+			<MudDatePicker Variant="Variant.Outlined" Margin="Margin.Dense" Date="_from" DateChanged="FromChangedAsync" Label="From" Clearable="true" MaxDate="DateTime.Today" Style="width: 170px" />
+			<MudDatePicker Variant="Variant.Outlined" Margin="Margin.Dense" Date="_to" DateChanged="ToChangedAsync" Label="To" Clearable="true" MaxDate="DateTime.Today" Style="width: 170px" />
+		</div>
 	</div>
 
 	@if (_entries is null)
@@ -76,6 +67,10 @@ else
 		<MudTable Items="_entries" Dense="true" Hover="true" Breakpoint="Breakpoint.Xs" Elevation="0" Outlined="true">
 			<HeaderContent>
 				<MudTh>Date</MudTh>
+				@if (_habit.TrackingType == TrackingType.Binary)
+				{
+					<MudTh>Result</MudTh>
+				}
 				@if (_habit.TrackingType == TrackingType.Quantified)
 				{
 					<MudTh>Amount</MudTh>
@@ -89,6 +84,10 @@ else
 			</HeaderContent>
 			<RowTemplate>
 				<MudTd DataLabel="Date">@HabitText.Date(context.CompletedAt)</MudTd>
+				@if (_habit.TrackingType == TrackingType.Binary)
+				{
+					<MudTd DataLabel="Result" Class="@(context.IsDone ? "mud-success-text" : "mud-error-text")">@(context.IsDone ? "Done" : "Not done")</MudTd>
+				}
 				@if (_habit.TrackingType == TrackingType.Quantified)
 				{
 					<MudTd DataLabel="Amount">@HabitText.Value(context.ActualValue, _habit)</MudTd>
@@ -99,13 +98,13 @@ else
 				}
 				<MudTd DataLabel="Notes" Style="white-space: pre-wrap">@context.Notes</MudTd>
 				<MudTd Style="text-align: right">
-					<MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="() => DeleteEntryAsync(context)"
+					<MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small" OnClick="() => DeleteEntryAsync(context)"
 						aria-label="Delete entry" title="Delete entry" />
 				</MudTd>
 			</RowTemplate>
 		</MudTable>
-		<MudText Typo="Typo.caption" Class="d-block mt-1">
-			@_entries.Count @(_entries.Count == 1 ? "entry" : "entries"). An entry cannot be edited; delete it and log it again.
+		<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
+			@_entries.Count @(_entries.Count == 1 ? "entry" : "entries"). To change an entry, tap its cell in the <a href="habits/month">month view</a>.
 		</MudText>
 	}
 }

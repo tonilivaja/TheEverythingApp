@@ -1,7 +1,10 @@
 @using System.ComponentModel.DataAnnotations
 @inject HabitsClient Habits
 
-@* Logs an entry for Habit. With FixedDate the date cannot be changed. Closes with the HabitEntryResponse. *@
+@*
+	Logs an entry for Habit, or edits Entry when it is set (then with a Delete button).
+	With FixedDate the date cannot be changed. Closes with Ok when something was saved or deleted.
+*@
 <MudDialog>
 	<DialogContent>
 		<EditForm id="entry-form" Model="_model" OnValidSubmit="SaveAsync">
@@ -9,25 +12,35 @@
 			<button type="submit" disabled hidden aria-hidden="true"></button>
 			<DataAnnotationsValidator />
 
-			<MudDatePicker @bind-Date="_model.Date" For="@(() => _model.Date)" Label="Date"
-				MaxDate="DateTime.Today" ReadOnly="FixedDate.HasValue" Editable="false" Class="mb-3" />
+			<MudDatePicker Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Date="_model.Date" For="@(() => _model.Date)" Label="Date"
+				MaxDate="DateTime.Today" ReadOnly="DateFixed" Editable="false" Class="mb-3" />
 
 			@if (Habit.TrackingType == TrackingType.Quantified)
 			{
-				<MudNumericField @bind-Value="_model.ActualValue" For="@(() => _model.ActualValue)"
+				<MudNumericField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.ActualValue" For="@(() => _model.ActualValue)"
 					Label="@(string.IsNullOrEmpty(Habit.TargetUnit) ? "Amount" : $"Amount ({Habit.TargetUnit})")"
-					HelperText="Optional" Min="0m" Format="0.##" HideSpinButtons="true" Class="mb-3" />
+					HelperText="@(PrefillTarget ? "Optional" : "The weekly average needs a value for every day")"
+					Min="0m" Format="0.##" HideSpinButtons="true" AutoFocus="@(!PrefillTarget)" Class="mb-3"
+					Immediate="true" />
 			}
 
-			@if (Habit.UsesLabels)
+			@if (Habit.TrackingType == TrackingType.Binary)
+			{
+				<MudToggleGroup T="bool" @bind-Value="_model.IsDone" Color="Color.Primary" CheckMark="true" FixedContent="true" Class="mb-4">
+					<MudToggleItem Value="true" Text="Done" />
+					<MudToggleItem Value="false" Text="Not done" />
+				</MudToggleGroup>
+			}
+
+			@if (Habit.UsesLabels && _model.IsDone)
 			{
 				<div class="mb-3">
 					<LabelsInput @bind-Labels="_model.Labels" Suggestions="_suggestions" />
 				</div>
 			}
 
-			<MudTextField @bind-Value="_model.Notes" For="@(() => _model.Notes)" Label="Notes"
-				HelperText="Optional, up to 500 characters" Lines="3" Sizing="InputSizing.Auto" Class="mb-3" />
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Notes" For="@(() => _model.Notes)" Label="Notes"
+				HelperText="Optional, up to 500 characters" Lines="2" Sizing="InputSizing.Auto" Class="mb-3" />
 
 			@if (_error is not null)
 			{
@@ -36,6 +49,10 @@
 		</EditForm>
 	</DialogContent>
 	<DialogActions>
+		@if (Entry is not null)
+		{
+			<MudButton OnClick="DeleteAsync" Color="Color.Error" Disabled="_busy" Class="mr-auto">Delete</MudButton>
+		}
 		<MudButton OnClick="Cancel">Cancel</MudButton>
 		<MudButton ButtonType="ButtonType.Submit" form="entry-form" Variant="Variant.Filled" Color="Color.Primary"
 			Disabled="_busy">Save</MudButton>
@@ -50,17 +67,42 @@
 	public HabitResponse Habit { get; set; } = null!;
 
 	[Parameter]
+	public HabitEntryResponse? Entry { get; set; }
+
+	[Parameter]
 	public DateOnly? FixedDate { get; set; }
+
+	// Opens an existing not-done entry as done (the Habits page checkbox).
+	[Parameter]
+	public bool MarkAsDone { get; set; }
+
+	// Fill in the habit's target as the amount of a new entry. The month view turns it off,
+	// because a prefilled 2,200 kcal saved by mistake would look like a real value.
+	[Parameter]
+	public bool PrefillTarget { get; set; } = true;
 
 	private readonly EntryForm _model = new();
 	private IReadOnlyList<string> _suggestions = [];
 	private string? _error;
 	private bool _busy;
 
+	private bool DateFixed => FixedDate.HasValue || Entry is not null;
+
 	protected override async Task OnInitializedAsync()
 	{
-		_model.Date = (FixedDate ?? LocalDate.Today).ToDateTime(TimeOnly.MinValue);
-		_model.ActualValue = Habit.TargetValue;
+		if (Entry is not null)
+		{
+			_model.Date = Entry.CompletedAt.ToDateTime(TimeOnly.MinValue);
+			_model.ActualValue = Entry.ActualValue;
+			_model.Notes = Entry.Notes;
+			_model.Labels = Entry.Labels.ToList();
+			_model.IsDone = Entry.IsDone || MarkAsDone;
+		}
+		else
+		{
+			_model.Date = (FixedDate ?? LocalDate.Today).ToDateTime(TimeOnly.MinValue);
+			_model.ActualValue = PrefillTarget ? Habit.TargetValue : null;
+		}
 
 		if (Habit.UsesLabels)
 		{
@@ -84,12 +126,22 @@
 
 		var notes = string.IsNullOrWhiteSpace(_model.Notes) ? null : _model.Notes.Trim();
 		var actualValue = Habit.TrackingType == TrackingType.Quantified ? _model.ActualValue : null;
+		var isDone = Habit.TrackingType == TrackingType.Quantified || _model.IsDone;
+		var labels = Habit.UsesLabels && isDone ? _model.Labels : null;
 
 		try
 		{
-			var entry = await Habits.LogEntryAsync(Habit.Id,
-				new LogEntryRequest(DateOnly.FromDateTime(_model.Date!.Value), actualValue, notes, Habit.UsesLabels ? _model.Labels : null));
-			MudDialog.Close(DialogResult.Ok(entry));
+			if (Entry is null)
+			{
+				await Habits.LogEntryAsync(Habit.Id,
+					new LogEntryRequest(DateOnly.FromDateTime(_model.Date!.Value), actualValue, notes, labels, isDone));
+			}
+			else
+			{
+				await Habits.UpdateEntryAsync(Habit.Id, Entry.Id, new UpdateEntryRequest(actualValue, notes, labels, isDone));
+			}
+
+			MudDialog.Close(DialogResult.Ok(true));
 		}
 		catch (ApiException ex)
 		{
@@ -101,7 +153,27 @@
 		}
 	}
 
-	// The rules repeat the ones on LogEntryRequest in Contracts.
+	private async Task DeleteAsync()
+	{
+		_busy = true;
+		_error = null;
+
+		try
+		{
+			await Habits.DeleteEntryAsync(Habit.Id, Entry!.Id);
+			MudDialog.Close(DialogResult.Ok(true));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	// The rules repeat the ones on LogEntryRequest and UpdateEntryRequest in Contracts.
 	private class EntryForm
 	{
 		[Required(ErrorMessage = "Choose a date.")]
@@ -113,5 +185,7 @@
 		public string? Notes { get; set; }
 
 		public List<string> Labels { get; set; } = [];
+
+		public bool IsDone { get; set; } = true;
 	}
 }

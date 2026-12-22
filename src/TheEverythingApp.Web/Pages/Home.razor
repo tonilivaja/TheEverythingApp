@@ -2,5 +2,21 @@
 
 <PageTitle>TheEverythingApp</PageTitle>
 
-<MudText Typo="Typo.h4" GutterBottom="true">Home</MudText>
-<MudText>Open <MudLink Href="habits">Habits</MudLink> to track your habits. More features will be added here.</MudText>
+<PageHeader Title="Home" Subtitle="@($"Today is {HabitText.Date(LocalDate.Today)}")" />
+
+<MudGrid Spacing="3">
+	<MudItem xs="12" sm="6">
+		<a href="habits/month" class="mud-paper mud-paper-outlined link-card">
+			<span class="link-card-icon"><MudIcon Icon="@Icons.Material.Rounded.CalendarMonth" /></span>
+			<MudText Typo="Typo.h6">Month view</MudText>
+			<MudText Typo="Typo.body2" Class="mud-text-secondary">Fill in today's habits and see how each week went.</MudText>
+		</a>
+	</MudItem>
+	<MudItem xs="12" sm="6">
+		<a href="habits" class="mud-paper mud-paper-outlined link-card">
+			<span class="link-card-icon"><MudIcon Icon="@Icons.Material.Rounded.Checklist" /></span>
+			<MudText Typo="Typo.h6">Habits</MudText>
+			<MudText Typo="Typo.body2" Class="mud-text-secondary">Create and change habits, and see streaks and completion rates.</MudText>
+		</a>
+	</MudItem>
+</MudGrid>

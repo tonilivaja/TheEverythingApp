@@ -2,21 +2,28 @@
 @inject CookieAuthenticationStateProvider Auth
 @inject NavigationManager Navigation
 
-<MudThemeProvider />
+@* Light or dark follows the device setting, also when it changes while the app is open. *@
+<MudThemeProvider @ref="_themeProvider" Theme="AppTheme.Theme" @bind-IsDarkMode="_isDarkMode" ObserveSystemDarkModeChange="true" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
 <MudLayout>
-	<MudAppBar Elevation="1">
+	<MudAppBar Elevation="0" Class="app-bar">
 		<AuthorizeView>
 			<MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
 				OnClick="ToggleDrawer" aria-label="Menu" />
 		</AuthorizeView>
-		<MudText Typo="Typo.h6">TheEverythingApp</MudText>
+		<a href="" class="app-brand">
+			<MudIcon Icon="@Icons.Material.Rounded.TaskAlt" Color="Color.Primary" />
+			<span>TheEverythingApp</span>
+		</a>
 		<MudSpacer />
 		<AuthorizeView>
-			<MudText Class="mr-2">@context.User.Identity?.Name</MudText>
+			<div class="app-user">
+				<MudAvatar Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@Initial(context.User.Identity?.Name)</MudAvatar>
+				<span class="app-user-name">@context.User.Identity?.Name</span>
+			</div>
 			<MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit" Edge="Edge.End"
 				OnClick="LogoutAsync" aria-label="Sign out" title="Sign out" />
 		</AuthorizeView>
@@ -24,23 +31,39 @@
 
 	<AuthorizeView>
 		@* Responsive: always shown on wide screens, an overlay that closes after a click on narrow screens. *@
-		<MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always" Elevation="1">
-			<MudNavMenu>
-				<MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
-				<MudNavLink Href="habits" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Checklist">Habits</MudNavLink>
+		<MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always" Elevation="0" Class="app-drawer">
+			<MudNavMenu Class="app-nav">
+				<MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Home">Home</MudNavLink>
+				<div class="app-nav-section">Habits</div>
+				<MudNavLink Href="habits/month" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.CalendarMonth">Month view</MudNavLink>
+				@* Match="All": /habits/month must not highlight this link as well. *@
+				<MudNavLink Href="habits" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Checklist">Habits</MudNavLink>
 			</MudNavMenu>
 		</MudDrawer>
 	</AuthorizeView>
 
 	<MudMainContent>
-		<MudContainer MaxWidth="MaxWidth.Medium" Class="pt-4">
+		<MudContainer MaxWidth="MaxWidth.Medium" Class="pt-6 pb-8">
 			@Body
 		</MudContainer>
 	</MudMainContent>
 </MudLayout>
 
 @code {
+	private MudThemeProvider _themeProvider = null!;
+	private bool _isDarkMode;
 	private bool _drawerOpen = true;
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (firstRender)
+		{
+			_isDarkMode = await _themeProvider.GetSystemDarkModeAsync();
+			StateHasChanged();
+		}
+	}
+
+	private static string Initial(string? name) => string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
 
 	private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
 

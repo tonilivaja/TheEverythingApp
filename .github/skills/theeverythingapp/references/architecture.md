@@ -138,13 +138,14 @@ In Development, `UseWebAssemblyDebugging()` (from `Microsoft.AspNetCore.Componen
 
 ```
 TheEverythingApp.Web/
-├── Program.cs           # Root components, HttpClient, auth services, AddMudServices()
+├── Program.cs           # Culture (dd.MM.yyyy. dates), root components, HttpClient, auth services, AddMudServices()
 ├── App.razor            # Router with AuthorizeRouteView; unknown routes show Pages/NotFound.razor
 ├── _Imports.razor       # Also sets [Authorize] on every page
 ├── Common/
 │   ├── ApiException.cs  # Failed API call with a message for the user; reads 400/409 bodies
 │   ├── LocalDate.cs     # Today's local date and the yyyy-MM-dd query format
-│   └── DialogDefaults.cs
+│   ├── DialogDefaults.cs
+│   └── PageHeader.razor # Title row of every page: back link, title, subtitle, buttons
 ├── Features/
 │   └── Auth/
 │       ├── CookieAuthenticationStateProvider.cs # Signed-in user from /api/auth/me; login, register, logout
@@ -156,21 +157,24 @@ TheEverythingApp.Web/
 │   └── Habits/
 │       ├── HabitsClient.cs        # All /api/habits calls; throws ApiException
 │       ├── HabitsPage.razor       # /habits
+│       ├── HabitsMonthPage.razor  # /habits/month: the month table
+│       ├── MonthGrid.cs           # Month view rules: weeks of a month, week summaries and colors
 │       ├── HabitDetailsPage.razor # /habits/{id}
 │       ├── HabitDialog.razor      # Create and edit
-│       ├── EntryDialog.razor      # Log an entry
+│       ├── EntryDialog.razor      # Log, edit or delete an entry
 │       ├── LabelsInput.razor      # Free-text labels with suggestions
 │       ├── StatTile.razor         # One stat on the details page
 │       ├── HabitActions.cs        # Delete confirmation shared by both pages
 │       └── HabitText.cs           # Display formats: target, amount, date, percent
 ├── Layout/
-│   └── MainLayout.razor # MudBlazor providers, app bar, navigation drawer, main content
+│   ├── AppTheme.cs      # MudBlazor theme: light and dark palette, font, typography
+│   └── MainLayout.razor # MudBlazor providers, app bar, navigation drawer, main content; dark mode follows the device
 ├── Pages/
-│   ├── Home.razor       # "/", links to Habits
+│   ├── Home.razor       # "/", links to the month view and Habits
 │   └── NotFound.razor
 └── wwwroot/
     ├── index.html                   # Loads MudBlazor CSS/JS and registers the service worker
-    ├── css/app.css                  # Loading indicator and error banner styles from the template
+    ├── css/app.css                  # Theme colors before Blazor starts, top bar and drawer, month table, loading indicator, error banner
     ├── manifest.webmanifest         # PWA name, icons, colors
     ├── icon-192.png, icon-512.png   # Template icons
     ├── service-worker.js            # Development: does nothing, so changes show on reload

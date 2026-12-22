@@ -6,15 +6,17 @@
 
 <PageTitle>Sign in</PageTitle>
 
-<MudPaper Class="pa-6 mx-auto mt-4" MaxWidth="400px">
-	<MudText Typo="Typo.h5" GutterBottom="true">Sign in</MudText>
+<div class="auth-page">
+<MudPaper Class="auth-card" Outlined="true">
+	<MudText Typo="Typo.h5">Sign in</MudText>
+	<MudText Typo="Typo.body2" Class="mud-text-secondary mb-5">Sign in to continue to your habits.</MudText>
 
 	<EditForm Model="_model" OnValidSubmit="SubmitAsync">
 		<DataAnnotationsValidator />
 
-		<MudTextField @bind-Value="_model.Username" For="@(() => _model.Username)" Label="Username"
+		<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Username" For="@(() => _model.Username)" Label="Username"
 			AutoFocus="true" autocomplete="username" Class="mb-3" />
-		<MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Password"
+		<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Password" For="@(() => _model.Password)" Label="Password"
 			InputType="InputType.Password" autocomplete="current-password" Class="mb-3" />
 
 		@if (_error is not null)
@@ -26,10 +28,11 @@
 			FullWidth="true" Disabled="_busy">Sign in</MudButton>
 	</EditForm>
 
-	<MudText Class="mt-4">
+	<MudText Typo="Typo.body2" Class="mt-4 mud-text-secondary">
 		No account yet? <MudLink Href="@RegisterHref">Register</MudLink>
 	</MudText>
 </MudPaper>
+</div>
 
 @code {
 	[CascadingParameter]

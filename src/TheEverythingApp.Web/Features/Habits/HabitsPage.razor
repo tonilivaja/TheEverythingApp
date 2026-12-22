@@ -5,13 +5,14 @@
 
 <PageTitle>Habits</PageTitle>
 
-<div class="d-flex align-center flex-wrap gap-2 mb-4">
-	<MudText Typo="Typo.h4" Class="flex-grow-1">Habits</MudText>
-	<MudSwitch T="bool" Value="_showInactive" ValueChanged="ShowInactiveChangedAsync" Label="Show inactive" Color="Color.Primary" />
-	<MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">New habit</MudButton>
-</div>
-
-<MudText Typo="Typo.subtitle1" Class="mb-2">Today: @HabitText.Date(LocalDate.Today)</MudText>
+<PageHeader Title="Habits" Subtitle="@($"Today is {HabitText.Date(LocalDate.Today)}")">
+	<Actions>
+		<MudSwitch T="bool" Value="_showInactive" ValueChanged="ShowInactiveChangedAsync" Label="Show inactive" Color="Color.Primary" />
+		@* Hidden on phones, where the header has no room for it; the drawer has the same link. *@
+		<MudButton StartIcon="@Icons.Material.Rounded.CalendarMonth" Variant="Variant.Outlined" Href="habits/month" Class="d-none d-sm-flex">Month view</MudButton>
+		<MudButton StartIcon="@Icons.Material.Rounded.Add" Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">New habit</MudButton>
+	</Actions>
+</PageHeader>
 
 @if (_items is null)
 {
@@ -27,56 +28,81 @@
 }
 else if (_items.Count == 0)
 {
-	<MudText>@(_showInactive ? "There are no habits yet." : "There are no active habits.") Create one with <b>New habit</b>.</MudText>
+	<MudPaper Outlined="true" Class="empty-state">
+		<MudIcon Icon="@Icons.Material.Rounded.Checklist" Size="Size.Large" Class="mud-text-secondary" />
+		<MudText Typo="Typo.h6">@(_showInactive ? "No habits yet" : "No active habits")</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Create one with New habit.</MudText>
+	</MudPaper>
 }
 else
 {
-	<MudStack Spacing="2">
+	<MudPaper Outlined="true" Class="habit-list">
+		<div class="habit-row habit-list-header" aria-hidden="true">
+			<div class="habit-check">Today</div>
+			<div class="habit-main">Habit</div>
+			<div class="habit-stats">
+				<div class="habit-stat">Streak</div>
+				<div class="habit-stat">7 days</div>
+				<div class="habit-stat">30 days</div>
+			</div>
+			<div class="habit-menu"></div>
+		</div>
 		@foreach (var item in _items)
 		{
 			var habit = item.Habit;
 			var stats = item.Stats;
-			<MudPaper Class="pa-3" Outlined="true" Style="@(habit.IsActive ? null : "opacity: 0.6")">
-				<div class="d-flex align-start gap-2">
+			<div class="habit-row @(habit.IsActive ? null : "inactive")">
+				<div class="habit-check">
 					<MudCheckBox T="bool" Value="stats.CompletedToday" ValueChanged="_ => ToggleTodayAsync(item)"
 						Disabled="!habit.IsActive || _busyHabitId == habit.Id" Color="Color.Success"
-						aria-label="@($"Done today: {habit.Name}")" Class="mt-n2 ml-n2" />
-					<div class="flex-grow-1" style="min-width: 0">
-						<div class="d-flex align-center flex-wrap gap-1">
-							<MudLink Href="@($"habits/{habit.Id}")" Typo="Typo.h6" Underline="Underline.Hover">@habit.Name</MudLink>
-							@if (!habit.IsActive)
-							{
-								<MudChip T="string" Size="Size.Small">Inactive</MudChip>
-							}
-						</div>
-						@if (!string.IsNullOrEmpty(habit.Description))
+						aria-label="@($"Done today: {habit.Name}")" />
+				</div>
+				<div class="habit-main">
+					<div class="d-flex align-center flex-wrap gap-2">
+						<a class="habit-name" href="@($"habits/{habit.Id}")">@habit.Name</a>
+						@if (!habit.IsActive)
 						{
-							<MudText Typo="Typo.body2" Class="mud-text-secondary">@habit.Description</MudText>
+							<span class="badge">Inactive</span>
 						}
-						@if (HabitText.Goal(habit) is { } goal)
-						{
-							<MudText Typo="Typo.body2">Goal: @goal</MudText>
-						}
-						@if (stats.TodayEntry is { } todayEntry && HabitText.EntrySummary(todayEntry, habit) is { Length: > 0 } todaySummary)
-						{
-							<MudText Typo="Typo.body2">Today: @todaySummary</MudText>
-						}
-						<MudText Typo="Typo.caption" Class="d-block mt-1">
-							Streak @stats.CurrentStreak (best @stats.LongestStreak) · @stats.TotalCompletions total ·
-							7 days @HabitText.Percent(stats.CompletionRateLast7Days) · 30 days @HabitText.Percent(stats.CompletionRateLast30Days)
-						</MudText>
 					</div>
-					<MudMenu Icon="@Icons.Material.Filled.MoreVert" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+					<div class="habit-meta">
+						@string.Join(" · ", new[] { HabitText.Goal(habit), habit.Description }.Where(s => !string.IsNullOrEmpty(s)))
+					</div>
+					@if (stats.TodayEntry is { } todayEntry && HabitText.EntrySummary(todayEntry, habit) is { Length: > 0 } todaySummary)
+					{
+						<div class="habit-today">Today: @todaySummary</div>
+					}
+				</div>
+				<div class="habit-stats">
+					<div class="habit-stat">
+						<span class="habit-stat-label">Streak</span>
+						<span class="habit-stat-value">@stats.CurrentStreak</span>
+						<span class="habit-stat-note">best @stats.LongestStreak</span>
+					</div>
+					<div class="habit-stat">
+						<span class="habit-stat-label">7 days</span>
+						<span class="habit-stat-value">@HabitText.Percent(stats.CompletionRateLast7Days)</span>
+					</div>
+					<div class="habit-stat">
+						<span class="habit-stat-label">30 days</span>
+						<span class="habit-stat-value">@HabitText.Percent(stats.CompletionRateLast30Days)</span>
+					</div>
+				</div>
+				<div class="habit-menu">
+					<MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
 						aria-label="@($"Actions: {habit.Name}")">
-						<MudMenuItem Icon="@Icons.Material.Filled.EventAvailable" OnClick="() => LogEntryAsync(habit)" Disabled="!habit.IsActive">Log entry</MudMenuItem>
-						<MudMenuItem Icon="@Icons.Material.Filled.History" Href="@($"habits/{habit.Id}")">Details and history</MudMenuItem>
-						<MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="() => EditAsync(habit)">Edit</MudMenuItem>
-						<MudMenuItem Icon="@Icons.Material.Filled.Delete" OnClick="() => DeleteAsync(habit)">Delete</MudMenuItem>
+						<MudMenuItem Icon="@Icons.Material.Rounded.EventAvailable" OnClick="() => LogEntryAsync(habit)" Disabled="!habit.IsActive">Log entry</MudMenuItem>
+						<MudMenuItem Icon="@Icons.Material.Rounded.History" Href="@($"habits/{habit.Id}")">Details and history</MudMenuItem>
+						<MudMenuItem Icon="@Icons.Material.Rounded.Edit" OnClick="() => EditAsync(habit)">Edit</MudMenuItem>
+						<MudMenuItem Icon="@Icons.Material.Rounded.Delete" OnClick="() => DeleteAsync(habit)">Delete</MudMenuItem>
 					</MudMenu>
 				</div>
-			</MudPaper>
+			</div>
 		}
-	</MudStack>
+	</MudPaper>
+	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
+		Streak: days in a row with an entry, up to today or yesterday. 7 days and 30 days: the share of days with an entry.
+	</MudText>
 }
 
 @code {
@@ -125,9 +151,22 @@ else
 		_busyHabitId = habit.Id;
 		try
 		{
-			if (item.Stats.TodayEntry is { } entry)
+			if (item.Stats.TodayEntry is { IsDone: true } entry)
 			{
 				await Habits.DeleteEntryAsync(habit.Id, entry.Id);
+			}
+			else if (item.Stats.TodayEntry is { } notDone)
+			{
+				// Today is marked as not done (✗): checking the box changes it to done.
+				if (habit.UsesLabels)
+				{
+					if (!await ShowEntryDialogAsync(habit, LocalDate.Today, notDone))
+						return;
+				}
+				else
+				{
+					await Habits.UpdateEntryAsync(habit.Id, notDone.Id, new UpdateEntryRequest(notDone.ActualValue, notDone.Notes, null));
+				}
 			}
 			else if (habit.TrackingType == TrackingType.Quantified || habit.UsesLabels)
 			{
@@ -162,12 +201,15 @@ else
 		}
 	}
 
-	private async Task<bool> ShowEntryDialogAsync(HabitResponse habit, DateOnly? fixedDate)
+	// With notDoneEntry, the dialog edits that entry and starts as done.
+	private async Task<bool> ShowEntryDialogAsync(HabitResponse habit, DateOnly? fixedDate, HabitEntryResponse? notDoneEntry = null)
 	{
 		var parameters = new DialogParameters<EntryDialog>
 		{
 			{ x => x.Habit, habit },
-			{ x => x.FixedDate, fixedDate }
+			{ x => x.FixedDate, fixedDate },
+			{ x => x.Entry, notDoneEntry },
+			{ x => x.MarkAsDone, notDoneEntry is not null }
 		};
 		var dialog = await Dialogs.ShowAsync<EntryDialog>($"Log entry: {habit.Name}", parameters, DialogDefaults.Options);
 		var result = await dialog.Result;

@@ -24,6 +24,13 @@ public class HabitEntryConfiguration : IEntityTypeConfiguration<HabitEntry>
 			.IsRequired()
 			.HasDefaultValueSql("'{}'::text[]");
 
+		// Existing rows become "done". ValueGeneratedNever: EF always sends the value, so false is stored
+		// (with only a default value, EF would treat false as "not set" and the database would write true).
+		builder.Property(e => e.IsDone)
+			.IsRequired()
+			.HasDefaultValue(true)
+			.ValueGeneratedNever();
+
 		// Prevent duplicate entries for the same habit on the same day
 		builder.HasIndex(e => new { e.HabitId, e.CompletedAt })
 			.IsUnique();

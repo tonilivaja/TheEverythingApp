@@ -1,0 +1,308 @@
+@page "/habits/month"
+@page "/habits/month/{Year:int}/{Month:int}"
+@using System.Globalization
+@inject HabitsClient Habits
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IScrollManager ScrollManager
+
+<PageTitle>@MonthTitle</PageTitle>
+
+<PageHeader Title="@MonthTitle" Subtitle="Tap a cell to log or change an entry.">
+	<Actions>
+		<div class="segmented" role="group" aria-label="Month">
+			<a href="@MonthHref(-1)" aria-label="Previous month" title="Previous month"><MudIcon Icon="@Icons.Material.Rounded.ChevronLeft" /></a>
+			<a href="habits/month" class="@(IsCurrentMonth ? "current" : null)">Today</a>
+			<a href="@MonthHref(1)" aria-label="Next month" title="Next month"><MudIcon Icon="@Icons.Material.Rounded.ChevronRight" /></a>
+		</div>
+	</Actions>
+</PageHeader>
+
+@if (_loadError is not null)
+{
+	<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+	<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+}
+else if (_habits is null || _entries is null)
+{
+	<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_habits.Count == 0)
+{
+	<MudPaper Outlined="true" Class="empty-state">
+		<MudIcon Icon="@Icons.Material.Rounded.CalendarMonth" Size="Size.Large" Class="mud-text-secondary" />
+		<MudText Typo="Typo.h6">No habits to show</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Create one on the <MudLink Href="habits">Habits</MudLink> page.</MudText>
+	</MudPaper>
+}
+else
+{
+	<div class="habit-grid-wrap">
+		<table class="habit-grid">
+			<thead>
+				<tr>
+					<th class="day-col"></th>
+					@foreach (var habit in _habits)
+					{
+						<th title="@HabitText.Goal(habit)">
+							<a href="@($"habits/{habit.Id}")">@habit.Name</a>
+							<div class="goal">@MonthGrid.GoalShort(habit)</div>
+						</th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				@foreach (var weekStart in _weeks)
+				{
+					@for (var i = 0; i < 7; i++)
+					{
+						var date = weekStart.AddDays(i);
+						var future = date > _today;
+						<tr class="@RowClass(date)">
+							<th class="day-col" scope="row">@DayLabel(date)</th>
+							@foreach (var habit in _habits)
+							{
+								var entry = EntryFor(habit, date);
+								<td class="@CellClass(habit, date, entry)" title="@entry?.Notes"
+									@onclick="() => CellClickedAsync(habit, date, entry)">
+									@CellContent(habit, date, entry)
+								</td>
+							}
+						</tr>
+					}
+					<tr class="summary-row">
+						<th class="day-col" scope="row">Week @MonthGrid.WeekNumber(weekStart)</th>
+						@foreach (var habit in _habits)
+						{
+							var summary = MonthGrid.Summarize(habit, WeekEntries(habit, weekStart), weekStart, _today);
+							<td class="@($"summary-{summary.State.ToString().ToLowerInvariant()}")" title="@summary.Hint">@summary.Text</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
+		Done or not done habits: each tap changes the cell from empty to ✓, to ✗, and back to empty. A week belongs to the month of its Monday. A finished week shows its result when every day is filled in.
+	</MudText>
+}
+
+@code {
+	[Parameter]
+	public int? Year { get; set; }
+
+	[Parameter]
+	public int? Month { get; set; }
+
+	private int _year;
+	private int _month;
+	private DateOnly _today;
+	private IReadOnlyList<DateOnly> _weeks = [];
+	private List<HabitResponse>? _habits;
+	private Dictionary<(int HabitId, DateOnly Date), HabitEntryResponse>? _entries;
+	private string? _loadError;
+	private int? _busyHabitId;
+	private DateOnly? _busyDate;
+	private bool _scrollToToday;
+
+	private bool IsCurrentMonth => (_year, _month) == MonthGrid.MonthOf(_today);
+
+	private string MonthTitle => new DateTime(_year, _month, 1).ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+
+	protected override async Task OnParametersSetAsync()
+	{
+		_today = LocalDate.Today;
+
+		if (Year is >= 2000 and <= 2100 && Month is >= 1 and <= 12)
+		{
+			(_year, _month) = (Year.Value, Month.Value);
+		}
+		else
+		{
+			(_year, _month) = MonthGrid.MonthOf(_today);
+		}
+
+		_weeks = MonthGrid.WeekStarts(_year, _month);
+		await LoadAsync();
+	}
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		_habits = null;
+		_entries = null;
+
+		try
+		{
+			var from = _weeks[0];
+			var to = _weeks[^1].AddDays(6);
+
+			var habitsTask = Habits.GetAllAsync(includeInactive: true);
+			var entriesTask = Habits.GetAllEntriesAsync(from, to);
+			var habits = await habitsTask;
+			var entries = await entriesTask;
+
+			// Inactive habits only when they have entries in these weeks.
+			var habitIdsWithEntries = entries.Select(e => e.HabitId).ToHashSet();
+			_habits = habits
+				.Where(h => h.IsActive || habitIdsWithEntries.Contains(h.Id))
+				.OrderBy(h => h.CreatedAt)
+				.ToList();
+			_entries = entries.ToDictionary(e => (e.HabitId, e.CompletedAt));
+
+			// On the phone only a part of the month fits, so the current month opens at today's row.
+			_scrollToToday = IsCurrentMonth;
+		}
+		catch (ApiException ex)
+		{
+			_loadError = ex.Message;
+		}
+	}
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (_scrollToToday)
+		{
+			_scrollToToday = false;
+			await ScrollManager.ScrollIntoViewAsync(".habit-grid tr.today", ScrollBehavior.Auto);
+		}
+	}
+
+	private async Task ReloadEntriesAsync()
+	{
+		try
+		{
+			var entries = await Habits.GetAllEntriesAsync(_weeks[0], _weeks[^1].AddDays(6));
+			_entries = entries.ToDictionary(e => (e.HabitId, e.CompletedAt));
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+	}
+
+	private string MonthHref(int offset)
+	{
+		var target = new DateOnly(_year, _month, 1).AddMonths(offset);
+		return $"habits/month/{target.Year}/{target.Month}";
+	}
+
+	private HabitEntryResponse? EntryFor(HabitResponse habit, DateOnly date) =>
+		_entries!.GetValueOrDefault((habit.Id, date));
+
+	private List<HabitEntryResponse> WeekEntries(HabitResponse habit, DateOnly weekStart) =>
+		Enumerable.Range(0, 7)
+			.Select(i => EntryFor(habit, weekStart.AddDays(i)))
+			.OfType<HabitEntryResponse>()
+			.ToList();
+
+	private string DayLabel(DateOnly date) =>
+		date.Month == _month
+			? date.ToString("ddd d", CultureInfo.CurrentCulture)
+			: date.ToString("ddd dd.MM.", CultureInfo.CurrentCulture);
+
+	private string RowClass(DateOnly date) =>
+		string.Join(" ", new[]
+		{
+			date == _today ? "today" : null,
+			date > _today ? "future" : null,
+			date.Month != _month ? "other-month" : null
+		}.OfType<string>());
+
+	private string CellClass(HabitResponse habit, DateOnly date, HabitEntryResponse? entry)
+	{
+		if (date > _today)
+			return "cell future";
+
+		// A past day without a value (Quantified) or without ✓ or ✗ (Binary).
+		var missingValue = date < _today && (habit.TrackingType == TrackingType.Quantified ? entry?.ActualValue is null : entry is null);
+		return string.Join(" ", new[]
+		{
+			"cell editable",
+			entry is not null && habit.TrackingType == TrackingType.Binary ? (entry.IsDone ? "done" : "not-done") : null,
+			missingValue ? "missing" : null,
+			_busyHabitId == habit.Id && _busyDate == date ? "busy" : null
+		}.OfType<string>());
+	}
+
+	private RenderFragment CellContent(HabitResponse habit, DateOnly date, HabitEntryResponse? entry) => __builder =>
+	{
+		if (habit.TrackingType == TrackingType.Quantified)
+		{
+			if (entry?.ActualValue is { } value)
+			{
+				<text>@MonthGrid.Number(value)</text>
+			}
+			else if (date < _today)
+			{
+				<span aria-label="Missing">–</span>
+			}
+		}
+		else if (entry is { IsDone: false })
+		{
+			<MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" aria-label="Not done" />
+		}
+		else if (entry is not null)
+		{
+			if (entry.Labels.Count > 0)
+			{
+				<span class="labels">@string.Join(", ", entry.Labels)</span>
+			}
+			else
+			{
+				<MudIcon Icon="@Icons.Material.Rounded.Check" Size="Size.Small" aria-label="Done" />
+			}
+		}
+		else if (date < _today)
+		{
+			<span aria-label="Missing">–</span>
+		}
+	};
+
+	private async Task CellClickedAsync(HabitResponse habit, DateOnly date, HabitEntryResponse? entry)
+	{
+		if (date > _today || _busyHabitId is not null)
+			return;
+
+		// A Binary habit without labels cycles at once: empty → done (✓) → not done (✗) → empty.
+		// Everything else opens the entry dialog.
+		if (habit.TrackingType == TrackingType.Binary && !habit.UsesLabels)
+		{
+			_busyHabitId = habit.Id;
+			_busyDate = date;
+			try
+			{
+				if (entry is null)
+					await Habits.LogEntryAsync(habit.Id, new LogEntryRequest(date, null, null));
+				else if (entry.IsDone)
+					await Habits.UpdateEntryAsync(habit.Id, entry.Id, new UpdateEntryRequest(null, entry.Notes, null, IsDone: false));
+				else
+					await Habits.DeleteEntryAsync(habit.Id, entry.Id);
+			}
+			catch (ApiException ex)
+			{
+				Snackbar.Add(ex.Message, Severity.Error);
+			}
+			finally
+			{
+				_busyHabitId = null;
+				_busyDate = null;
+			}
+			await ReloadEntriesAsync();
+			return;
+		}
+
+		var parameters = new DialogParameters<EntryDialog>
+		{
+			{ x => x.Habit, habit },
+			{ x => x.Entry, entry },
+			{ x => x.FixedDate, date },
+			{ x => x.PrefillTarget, false }
+		};
+		var title = $"{habit.Name}: {HabitText.Date(date)}";
+		var dialog = await Dialogs.ShowAsync<EntryDialog>(title, parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await ReloadEntriesAsync();
+	}
+}

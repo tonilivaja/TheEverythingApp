@@ -1,3 +1,446 @@
+/* Theme: the colors are in Layout/AppTheme.cs. Before Blazor starts (loading screen) MudBlazor's
+   CSS variables do not exist yet, so the page background is set here as well. */
+:root {
+	color-scheme: light dark;
+}
+
+html,
+body {
+	background: #F5F6F8;
+	color: #1F2937;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+	html,
+	body {
+		background: #0F1115;
+		color: #E6E8EB;
+	}
+
+	.loading-progress circle {
+		stroke: #2A2F37 !important;
+	}
+
+	.loading-progress circle:last-child {
+		stroke: #818CF8 !important;
+	}
+}
+
+/* Flat top bar and drawer, separated from the page by a line. */
+.app-bar {
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.app-drawer {
+	border-right: 1px solid var(--mud-palette-lines-default);
+}
+
+.app-brand {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: inherit;
+	text-decoration: none;
+	font-size: 1.125rem;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+/* Drawer links: rounded, the active one tinted with the accent color. */
+.app-nav {
+	padding: 8px;
+}
+
+.app-nav .mud-nav-link {
+	border-radius: var(--mud-default-borderradius);
+	margin-bottom: 2px;
+	font-weight: 500;
+}
+
+.app-nav .mud-nav-link.active {
+	background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
+	color: var(--mud-palette-primary);
+}
+
+.app-nav .mud-nav-link.active .mud-nav-link-icon {
+	color: var(--mud-palette-primary);
+}
+
+/* Flat buttons, like the cards. */
+.mud-button-filled,
+.mud-button-filled:hover {
+	box-shadow: none;
+}
+
+/* Cards: a line instead of a shadow. */
+.mud-paper-outlined {
+	border-color: var(--mud-palette-lines-default);
+}
+
+/* Numbers line up in columns everywhere. */
+body {
+	font-variant-numeric: tabular-nums;
+}
+
+/* Top bar: the signed-in user. */
+.app-user {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-right: 4px;
+}
+
+.app-user .mud-avatar {
+	width: 28px;
+	height: 28px;
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.app-user-name {
+	font-size: 0.875rem;
+	color: var(--mud-palette-text-secondary);
+}
+
+@media (max-width: 599.98px) {
+	.app-user-name {
+		display: none;
+	}
+}
+
+/* Drawer: a small heading above a group of links. */
+.app-nav-section {
+	padding: 16px 16px 6px;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--mud-palette-text-secondary);
+}
+
+/* Page header (Common/PageHeader.razor). */
+.page-header {
+	margin-bottom: 24px;
+}
+
+.page-header-back {
+	margin: 0 0 8px -8px;
+	color: var(--mud-palette-text-secondary);
+}
+
+.page-header-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 24px;
+}
+
+.page-header-text {
+	min-width: 0;
+}
+
+.page-header-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+/* A heading with controls on the right, inside a page. */
+.section-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+	margin-bottom: 12px;
+}
+
+/* Buttons joined into one control: ‹ Today › on the month page. */
+.segmented {
+	display: inline-flex;
+	border: 1px solid var(--mud-palette-lines-inputs);
+	border-radius: var(--mud-default-borderradius);
+	overflow: hidden;
+	background: var(--mud-palette-surface);
+}
+
+.segmented a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 36px;
+	height: 34px;
+	padding: 0 12px;
+	color: var(--mud-palette-text-primary);
+	text-decoration: none;
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.segmented a + a {
+	border-left: 1px solid var(--mud-palette-lines-inputs);
+}
+
+.segmented a:hover {
+	background: var(--mud-palette-action-default-hover);
+}
+
+.segmented a.current {
+	color: var(--mud-palette-text-disabled);
+	pointer-events: none;
+}
+
+/* Shown when a list has no items. */
+.empty-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	padding: 40px 16px;
+	text-align: center;
+}
+
+/* Small grey label, for example "Inactive". */
+.badge {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: var(--mud-palette-background-gray);
+	color: var(--mud-palette-text-secondary);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+/* Habits page: one list with a header row; the stats are columns on wide screens
+   and a row below the name on phones. */
+.habit-list {
+	overflow: hidden;
+}
+
+.habit-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 8px 12px 12px;
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.habit-row:last-child {
+	border-bottom: none;
+}
+
+.habit-row.inactive {
+	opacity: 0.6;
+}
+
+.habit-list-header {
+	padding-top: 8px;
+	padding-bottom: 8px;
+	background: var(--mud-palette-background-gray);
+	color: var(--mud-palette-text-secondary);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.habit-check {
+	flex: 0 0 48px;
+	display: flex;
+	justify-content: center;
+}
+
+.habit-main {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.habit-name {
+	color: var(--mud-palette-text-primary);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.habit-name:hover {
+	color: var(--mud-palette-primary);
+}
+
+.habit-meta,
+.habit-today {
+	font-size: 0.8125rem;
+	color: var(--mud-palette-text-secondary);
+	margin-top: 2px;
+}
+
+.habit-today {
+	color: var(--mud-palette-text-primary);
+}
+
+.habit-stats {
+	display: flex;
+	flex: 0 0 auto;
+}
+
+.habit-stat {
+	width: 84px;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+}
+
+.habit-stat-label {
+	display: none;
+}
+
+.habit-stat-value {
+	font-weight: 600;
+}
+
+.habit-stat-note {
+	font-size: 0.75rem;
+	color: var(--mud-palette-text-secondary);
+}
+
+.habit-menu {
+	flex: 0 0 40px;
+	display: flex;
+	justify-content: center;
+}
+
+@media (max-width: 599.98px) {
+	.habit-list-header {
+		display: none;
+	}
+
+	.habit-row {
+		flex-wrap: wrap;
+		align-items: flex-start;
+		row-gap: 8px;
+	}
+
+	.habit-check {
+		flex-basis: 36px;
+	}
+
+	.habit-main {
+		flex: 1 1 0;
+	}
+
+	.habit-stats {
+		order: 4;
+		flex-basis: 100%;
+		padding-left: 48px;
+		gap: 24px;
+	}
+
+	.habit-stat {
+		width: auto;
+		align-items: flex-start;
+	}
+
+	.habit-stat-label {
+		display: block;
+		font-size: 0.6875rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--mud-palette-text-secondary);
+	}
+}
+
+/* Habit details page: key facts and stat tiles. */
+.facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 40px;
+	margin: 0;
+}
+
+.facts dt {
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--mud-palette-text-secondary);
+}
+
+.facts dd {
+	margin: 2px 0 0;
+	font-size: 0.9375rem;
+}
+
+.stat-tile {
+	padding: 12px 16px;
+	height: 100%;
+}
+
+.stat-tile-label {
+	font-size: 0.75rem;
+	color: var(--mud-palette-text-secondary);
+}
+
+.stat-tile-value {
+	margin-top: 4px;
+	font-size: 1.375rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+
+/* Sign-in and register. */
+.auth-page {
+	display: flex;
+	justify-content: center;
+	padding-top: 8vh;
+}
+
+.auth-card {
+	width: 100%;
+	max-width: 400px;
+	padding: 32px;
+}
+
+/* A card that is a link (home page). */
+.link-card {
+	display: block;
+	height: 100%;
+	padding: 20px;
+	color: inherit;
+	text-decoration: none;
+	transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.link-card:hover {
+	border-color: var(--mud-palette-primary);
+	box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+}
+
+.link-card-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	margin-bottom: 12px;
+	border-radius: var(--mud-default-borderradius);
+	background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
+	color: var(--mud-palette-primary);
+}
+
+/* Dialogs: a line between the title and the content. */
+.mud-dialog .mud-dialog-title {
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+	padding-bottom: 12px;
+	margin-bottom: 8px;
+}
+
+.mud-dialog .mud-dialog-title h6 {
+	font-weight: 600;
+}
+
 #blazor-error-ui {
 	color-scheme: light only;
 	background: lightyellow;
@@ -47,7 +490,7 @@
 	}
 
 		.loading-progress circle:last-child {
-			stroke: #1b6ec2;
+			stroke: #4F46E5;
 			stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
 			transition: stroke-dasharray 0.05s ease-in-out;
 		}
@@ -62,3 +505,150 @@
 	.loading-progress-text:after {
 		content: var(--blazor-load-percentage-text, "Loading");
 	}
+
+/* Habits month view (Features/Habits/HabitsMonthPage.razor) */
+
+/* Scrolls in both directions, so the header row and the day column can stay in place.
+   The height leaves room for the top bar, the month title and the caption, so the page itself
+   does not scroll; dvh excludes the browser toolbars on the iPhone. */
+.habit-grid-wrap {
+	overflow: auto;
+	max-height: calc(100vh - 250px);
+	max-height: calc(100dvh - 250px);
+	min-height: 320px;
+	border: 1px solid var(--mud-palette-lines-default);
+	border-radius: var(--mud-default-borderradius);
+}
+
+/* On phones the month buttons go below the title, so the header is taller. */
+@media (max-width: 599.98px) {
+	.habit-grid-wrap {
+		max-height: calc(100vh - 300px);
+		max-height: calc(100dvh - 300px);
+	}
+}
+
+.habit-grid {
+	border-collapse: separate;
+	border-spacing: 0;
+	min-width: 100%;
+	font-size: 0.875rem;
+}
+
+.habit-grid th,
+.habit-grid td {
+	height: 36px;
+	padding: 4px 10px;
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+	text-align: center;
+	white-space: nowrap;
+	background: var(--mud-palette-surface);
+}
+
+.habit-grid thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	min-width: 84px;
+	font-weight: 500;
+	vertical-align: bottom;
+}
+
+.habit-grid thead th a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.habit-grid .goal {
+	font-size: 0.75rem;
+	font-weight: 400;
+	color: var(--mud-palette-text-secondary);
+}
+
+.habit-grid .day-col {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	text-align: left;
+	font-weight: 400;
+	border-right: 1px solid var(--mud-palette-lines-default);
+}
+
+.habit-grid thead th.day-col {
+	z-index: 3;
+}
+
+.habit-grid .labels {
+	display: inline-block;
+	max-width: 120px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
+}
+
+.habit-grid .cell.editable {
+	cursor: pointer;
+}
+
+.habit-grid .cell.editable:hover {
+	filter: brightness(0.95);
+}
+
+.habit-grid .cell.done {
+	color: var(--mud-palette-success);
+}
+
+.habit-grid .cell.not-done {
+	color: var(--mud-palette-error);
+}
+
+/* The check icon must not make its row taller than rows with text. */
+.habit-grid .cell .mud-icon-root {
+	width: 18px;
+	height: 18px;
+	vertical-align: middle;
+}
+
+.habit-grid .cell.missing {
+	color: var(--mud-palette-warning);
+}
+
+.habit-grid .cell.busy {
+	opacity: 0.4;
+}
+
+.habit-grid tr.today th,
+.habit-grid tr.today td {
+	background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface));
+	font-weight: 500;
+}
+
+.habit-grid tr.future th,
+.habit-grid tr.future td {
+	color: var(--mud-palette-text-disabled);
+}
+
+.habit-grid tr.other-month th {
+	font-style: italic;
+}
+
+.habit-grid .summary-row th,
+.habit-grid .summary-row td {
+	font-weight: 600;
+	border-bottom: 2px solid var(--mud-palette-lines-default);
+	background: var(--mud-palette-background-gray);
+}
+
+.habit-grid .summary-row td.summary-green {
+	background: color-mix(in srgb, var(--mud-palette-success) 25%, var(--mud-palette-surface));
+}
+
+.habit-grid .summary-row td.summary-red {
+	background: color-mix(in srgb, var(--mud-palette-error) 22%, var(--mud-palette-surface));
+}
+
+.habit-grid .summary-row td.summary-neutral {
+	color: var(--mud-palette-text-secondary);
+	font-weight: 400;
+	font-style: italic;
+}

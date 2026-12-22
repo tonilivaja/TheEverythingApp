@@ -62,10 +62,13 @@ public record LogEntryRequest(
 	[MaxLength(500, ErrorMessage = "Notes cannot exceed 500 characters.")]
 	string? Notes,
 
-	// Stored only for habits with UsesLabels.
+	// Stored only for habits with UsesLabels, and only when IsDone.
 	[MaxLength(10, ErrorMessage = "An entry can have at most 10 labels.")]
 	[ItemMaxLength(30, ErrorMessage = "A label cannot exceed 30 characters.")]
-	List<string>? Labels = null);
+	List<string>? Labels = null,
+
+	// False records that a Binary habit was not done. Ignored for Quantified habits (always true).
+	bool IsDone = true);
 
 // The date of an entry cannot be changed; delete the entry and log a new one.
 public record UpdateEntryRequest(
@@ -76,7 +79,9 @@ public record UpdateEntryRequest(
 
 	[MaxLength(10, ErrorMessage = "An entry can have at most 10 labels.")]
 	[ItemMaxLength(30, ErrorMessage = "A label cannot exceed 30 characters.")]
-	List<string>? Labels = null);
+	List<string>? Labels = null,
+
+	bool IsDone = true);
 
 public record HabitResponse(
 	int Id,
@@ -97,8 +102,10 @@ public record HabitEntryResponse(
 	DateOnly CompletedAt,
 	decimal? ActualValue,
 	string? Notes,
-	IReadOnlyList<string> Labels);
+	IReadOnlyList<string> Labels,
+	bool IsDone);
 
+// Only done entries count for the totals, streaks and rates.
 public record HabitStatsResponse(
 	int HabitId,
 	string HabitName,
@@ -108,5 +115,5 @@ public record HabitStatsResponse(
 	double CompletionRateLast7Days,
 	double CompletionRateLast30Days,
 	bool CompletedToday,
-	// The entry for "today", or null; the client needs its id to undo it.
+	// The entry for "today" (done or not done), or null; the client needs its id to change or undo it.
 	HabitEntryResponse? TodayEntry);

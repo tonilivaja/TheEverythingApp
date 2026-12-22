@@ -9,5 +9,8 @@ public class HabitEntry
 	public string? Notes { get; set; }
 	public List<string> Labels { get; set; } = [];
 
+	// False records explicitly that a Binary habit was not done that day. Quantified entries are always done.
+	public bool IsDone { get; set; } = true;
+
 	public Habit Habit { get; set; } = null!;
 }

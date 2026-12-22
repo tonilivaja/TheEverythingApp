@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -5,6 +6,16 @@ using MudBlazor.Services;
 using TheEverythingApp.Web;
 using TheEverythingApp.Web.Features.Auth;
 using TheEverythingApp.Web.Features.Habits;
+
+// The same formats on every device, whatever the browser language: English texts, the Croatian date
+// format (22.12.2026.), Monday as the first day of the week, and numbers as 2,300.5.
+var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+culture.DateTimeFormat.ShortDatePattern = "dd.MM.yyyy.";
+culture.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Monday;
+CultureInfo.DefaultThreadCurrentCulture = culture;
+CultureInfo.DefaultThreadCurrentUICulture = culture;
+CultureInfo.CurrentCulture = culture;
+CultureInfo.CurrentUICulture = culture;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
