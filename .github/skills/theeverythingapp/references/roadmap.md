@@ -6,9 +6,10 @@
 2. **Frontend (Blazor)** ✅ — done 2026-12-22 for the implemented features; see [Status](#status) below
 3. **Habits month view and visual theme** ✅ — done 2026-12-22; see [Habits month view](#habits-month-view) below
 4. **Before go-live** ✅ — done 2026-12-22: 60-day session, password change, JSON export and import by period, week streaks and goal rates, filling in the week on the dashboard, habit order, a dot for entries with notes (see [features.md](./features.md))
-5. **Deployment to Azure** — next; see [Deployment to Azure](#deployment-to-azure) below
-6. **Tests** — unit + integration test projects (tests/ folder, empty)
-7. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
+5. **To-do** ✅ — done 2026-12-22: to-dos with priorities, deadlines chosen as a period, archive with automatic deletion after 7 days, reminders on the dashboard, in the export and import (see [features.md](./features.md#to-dos-apitodos))
+6. **Deployment to Azure** — next; see [Deployment to Azure](#deployment-to-azure) below
+7. **Tests** — unit + integration test projects (tests/ folder, empty)
+8. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
 
 ## Frontend (Blazor)
 
@@ -199,19 +200,6 @@ Track books — want to read, currently reading, finished.
 - Rating + notes on completion
 - Simple list views filtered by status
 
----
-
-### To-Do
-Simple task list. No projects, no priorities, no due dates for now — just tasks to complete.
-
-**Data model sketch:**
-- `TodoItem` — Title, DueDate? (DateOnly), IsCompleted, CompletedAt?, CreatedAt
-
-**Key behaviors:**
-- Add, complete, delete tasks
-- Optional due date — no enforcement, just a reference
-- View open tasks and completed history
-- Keep it simple — no subtasks, no labels, no recurring tasks (for now)
 
 ## Infrastructure Planned
 
@@ -237,7 +225,10 @@ Simple task list. No projects, no priorities, no due dates for now — just task
 | Frontend hosting | Served by the API's Container App, same origin | No custom domain; Safari blocks cross-site cookies; no CORS needed |
 | Frontend DTO types | Shared contracts project | Client and API use the same records; entities stay out of the browser |
 | UI component library | MudBlazor | Covers all planned components, works on phone and laptop, largest Blazor community |
-| Reminders | Not stored in DB | UI shows overdue badges, no push notifications |
+| Reminders | Not stored in DB | UI shows overdue badges, no push notifications. For to-dos: the dashboard lists those overdue or due within 3 days |
+| To-do deadlines | Chosen as a period (in 1, 2 or 3 days, end of this or next week, end of month, quarter or year); the date is computed in the browser and stored | Owner's request 2026-12-22: quicker than a date picker. No custom date |
+| Archived to-dos | Deleted 7 days after they were archived, when a to-do list is read | Owner's request 2026-12-22, to keep the To-do page short. No background job, because the app scales to zero |
+| To-dos in the export | Always all, archived included; the period applies only to habit entries; matched by title and creation time on import | Owner's decision 2026-12-22 |
 | Stats | Computed on the fly | Single user, max ~1500 entries per habit, Postgres handles it trivially |
 | TrackingType immutable after creation | Yes | Changing it would invalidate existing entries |
 | ORM | EF Core | Migration story is worth it; Dapper available as escape hatch via `FromSqlRaw` |

@@ -1,0 +1,296 @@
+@page "/todos"
+@inject TodosClient Todos
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>To-do</PageTitle>
+
+<PageHeader Title="To-do" Subtitle="@Subtitle">
+	<Actions>
+		<MudButton StartIcon="@Icons.Material.Rounded.Inventory2" Variant="Variant.Outlined" Href="todos/archived">Archived</MudButton>
+		<MudButton StartIcon="@Icons.Material.Rounded.Add" Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">New to-do</MudButton>
+	</Actions>
+</PageHeader>
+
+@*
+	Quick add: Enter in the title field saves the to-do and keeps the priority and deadline for the next one.
+	No validator: the empty field would show an error each time it loses focus. Add is disabled while the title
+	is empty, and MaxLength stops typing at the limit of CreateTodoRequest.
+*@
+<MudPaper Outlined="true" Class="todo-add">
+	<EditForm Model="_quick" OnSubmit="QuickAddAsync" class="todo-add-form">
+		<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_quick.Title" MaxLength="200"
+			Label="New to-do" Placeholder="What needs doing? Press Enter to add" Immediate="true" Class="todo-add-title" @ref="_quickTitle" />
+		<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="TodoPriority" @bind-Value="_quick.Priority" Label="Priority" Class="todo-add-priority">
+			<MudSelectItem Value="TodoPriority.High">High</MudSelectItem>
+			<MudSelectItem Value="TodoPriority.Medium">Medium</MudSelectItem>
+			<MudSelectItem Value="TodoPriority.Low">Low</MudSelectItem>
+		</MudSelect>
+		<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="DeadlinePreset" @bind-Value="_quick.Deadline" Label="Deadline"
+			ToStringFunc="p => Deadline.Name(p)" Class="todo-add-deadline">
+			@foreach (var preset in Deadline.All)
+			{
+				<MudSelectItem Value="preset">@Deadline.Text(preset, _today)</MudSelectItem>
+			}
+		</MudSelect>
+		<MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add"
+			Disabled="_adding || string.IsNullOrWhiteSpace(_quick.Title)" Class="todo-add-button">Add</MudButton>
+	</EditForm>
+</MudPaper>
+
+@if (_todos is null)
+{
+	@if (_loadError is null)
+	{
+		<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+	}
+	else
+	{
+		<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+		<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+	}
+}
+else if (_todos.Count == 0)
+{
+	<MudPaper Outlined="true" Class="empty-state">
+		<MudIcon Icon="@Icons.Material.Rounded.TaskAlt" Size="Size.Large" Class="mud-text-secondary" />
+		<MudText Typo="Typo.h6">Nothing to do</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Add a to-do in the field above.</MudText>
+	</MudPaper>
+}
+else
+{
+	@foreach (var group in Groups())
+	{
+		<MudPaper Outlined="true" Class="todo-group">
+			<div class="todo-group-header @group.Class">
+				<span>@group.Title <span class="todo-group-count">@group.Items.Count</span></span>
+			</div>
+			@foreach (var todo in group.Items)
+			{
+				<TodoRow Todo="todo" Today="_today" Busy="_busyId == todo.Id" OnToggle="ToggleAsync" OnOpen="EditAsync">
+					<Actions>
+						<MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+							aria-label="@($"Actions: {todo.Title}")">
+							<MudMenuItem Icon="@Icons.Material.Rounded.Edit" OnClick="() => EditAsync(todo)">Edit</MudMenuItem>
+							<MudMenuItem Icon="@Icons.Material.Rounded.Inventory2" OnClick="() => ArchiveAsync(todo)">Archive</MudMenuItem>
+							<MudMenuItem Icon="@Icons.Material.Rounded.Delete" OnClick="() => DeleteAsync(todo)">Delete</MudMenuItem>
+						</MudMenu>
+					</Actions>
+				</TodoRow>
+			}
+		</MudPaper>
+	}
+
+	@if (Completed.Count > 0)
+	{
+		<div class="section-header mt-8">
+			<div>
+				<MudText Typo="Typo.h6">Completed</MudText>
+				<MudText Typo="Typo.body2" Class="mud-text-secondary">Archive them to move them off this page; archived to-dos are deleted after @TodoResponse.ArchivedDaysKept days.</MudText>
+			</div>
+			<MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Rounded.Inventory2" OnClick="ArchiveCompletedAsync"
+				Disabled="_busyId is not null">Archive all completed</MudButton>
+		</div>
+		<MudPaper Outlined="true" Class="todo-group">
+			@foreach (var todo in Completed)
+			{
+				<TodoRow Todo="todo" Today="_today" Busy="_busyId == todo.Id" OnToggle="ToggleAsync" OnOpen="EditAsync" ShowNotes="false">
+					<Actions>
+						<MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+							aria-label="@($"Actions: {todo.Title}")">
+							<MudMenuItem Icon="@Icons.Material.Rounded.Edit" OnClick="() => EditAsync(todo)">Edit</MudMenuItem>
+							<MudMenuItem Icon="@Icons.Material.Rounded.Inventory2" OnClick="() => ArchiveAsync(todo)">Archive</MudMenuItem>
+							<MudMenuItem Icon="@Icons.Material.Rounded.Delete" OnClick="() => DeleteAsync(todo)">Delete</MudMenuItem>
+						</MudMenu>
+					</Actions>
+				</TodoRow>
+			}
+		</MudPaper>
+	}
+}
+
+@code {
+	private List<TodoResponse>? _todos;
+	private string? _loadError;
+	private int? _busyId;
+	private bool _adding;
+	private DateOnly _today;
+	private readonly QuickForm _quick = new();
+	private bool _focusQuickTitle;
+	private MudTextField<string> _quickTitle = null!;
+
+	private record Group(string Title, string? Class, List<TodoResponse> Items);
+
+	private List<TodoResponse> Open => _todos?.Where(t => !t.IsCompleted).ToList() ?? [];
+
+	private List<TodoResponse> Completed => _todos?.Where(t => t.IsCompleted).ToList() ?? [];
+
+	private string Subtitle
+	{
+		get
+		{
+			if (_todos is null)
+				return "Things to do, by deadline.";
+			var overdue = Open.Count(t => t.DueDate < _today);
+			return $"{Open.Count} open" + (overdue > 0 ? $" · {overdue} overdue" : "");
+		}
+	}
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		_today = LocalDate.Today;
+		try
+		{
+			_todos = await Todos.GetAllAsync();
+		}
+		catch (ApiException ex)
+		{
+			_todos = null;
+			_loadError = ex.Message;
+		}
+	}
+
+	// Open to-dos by deadline. In each group, high priority first, then the earliest deadline, then the oldest.
+	private List<Group> Groups()
+	{
+		var weekAhead = _today.AddDays(7);
+		var groups = new List<Group>
+		{
+			new("Overdue", "overdue", Open.Where(t => t.DueDate < _today).ToList()),
+			new("Today", "due-today", Open.Where(t => t.DueDate == _today).ToList()),
+			new("Next 7 days", null, Open.Where(t => t.DueDate > _today && t.DueDate <= weekAhead).ToList()),
+			new("Later", null, Open.Where(t => t.DueDate > weekAhead).ToList()),
+			new("No deadline", null, Open.Where(t => t.DueDate is null).ToList())
+		};
+
+		return groups
+			.Where(g => g.Items.Count > 0)
+			.Select(g => g with { Items = TodoActions.ByPriority(g.Items) })
+			.ToList();
+	}
+
+	private async Task QuickAddAsync()
+	{
+		if (_adding || string.IsNullOrWhiteSpace(_quick.Title))
+			return;
+
+		_adding = true;
+		try
+		{
+			await Todos.CreateAsync(new CreateTodoRequest(_quick.Title.Trim(), null, _quick.Priority, Deadline.Resolve(_quick.Deadline, LocalDate.Today)));
+			_quick.Title = string.Empty;
+			await LoadAsync();
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		finally
+		{
+			_adding = false;
+		}
+		_focusQuickTitle = true;
+	}
+
+	// Set after the list is rendered again, so the next to-do can be typed at once.
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (_focusQuickTitle)
+		{
+			_focusQuickTitle = false;
+			await _quickTitle.FocusAsync();
+		}
+	}
+
+	private async Task ToggleAsync(TodoResponse todo)
+	{
+		_busyId = todo.Id;
+		try
+		{
+			await Todos.SetCompletedAsync(todo.Id, !todo.IsCompleted);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		finally
+		{
+			_busyId = null;
+		}
+		await LoadAsync();
+	}
+
+	private async Task CreateAsync()
+	{
+		var parameters = new DialogParameters<TodoDialog> { { x => x.Todo, null } };
+		var dialog = await Dialogs.ShowAsync<TodoDialog>("New to-do", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task EditAsync(TodoResponse todo)
+	{
+		var parameters = new DialogParameters<TodoDialog> { { x => x.Todo, todo } };
+		var dialog = await Dialogs.ShowAsync<TodoDialog>("Edit to-do", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task ArchiveAsync(TodoResponse todo)
+	{
+		try
+		{
+			await Todos.SetArchivedAsync(todo.Id, true);
+			Snackbar.Add($"Archived. It is deleted after {TodoResponse.ArchivedDaysKept} days unless you restore it.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+
+	private async Task ArchiveCompletedAsync()
+	{
+		try
+		{
+			var count = await Todos.ArchiveCompletedAsync();
+			Snackbar.Add($"{count} {(count == 1 ? "to-do" : "to-dos")} archived.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+
+	private async Task DeleteAsync(TodoResponse todo)
+	{
+		if (await TodoActions.ConfirmDeleteAsync(Dialogs, todo) != true)
+			return;
+
+		try
+		{
+			await Todos.DeleteAsync(todo.Id);
+			Snackbar.Add("To-do deleted.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+
+	private class QuickForm
+	{
+		public string Title { get; set; } = string.Empty;
+
+		public TodoPriority Priority { get; set; } = TodoPriority.Medium;
+
+		public DeadlinePreset Deadline { get; set; } = DeadlinePreset.None;
+	}
+}

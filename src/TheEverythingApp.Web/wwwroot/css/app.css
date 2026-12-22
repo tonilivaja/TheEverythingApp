@@ -1004,6 +1004,214 @@ body {
 }
 
 
+/* ── To-do pages (Features/Todos) and the dashboard's to-do list ─────── */
+
+.todo-add {
+	padding: 12px 16px;
+	margin-bottom: 24px;
+}
+
+/* The title field takes the free width; priority, deadline and the button wrap below it on phones. */
+.todo-add-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 8px 12px;
+}
+
+.todo-add-form .todo-add-title {
+	flex: 1 1 280px;
+}
+
+/* MudSelect puts the class on an inner element; the flex item is its outer div.mud-select. */
+.todo-add-form > .mud-select:has(.todo-add-priority) {
+	flex: 0 0 130px;
+}
+
+.todo-add-form > .mud-select:has(.todo-add-deadline) {
+	flex: 0 0 200px;
+}
+
+.todo-add-form .mud-input-control {
+	margin-top: 0;
+}
+
+/* The same top and height as the outlined fields next to it, whose box starts 8 px lower to leave room for the label. */
+.todo-add-form .todo-add-button {
+	height: 38px;
+	margin-top: 8px;
+}
+
+.todo-group {
+	overflow: hidden;
+	margin-bottom: 16px;
+	border-radius: 8px !important;
+}
+
+.todo-group-header {
+	display: flex;
+	align-items: center;
+	min-height: 38px;
+	padding: 0 16px;
+	background: var(--mud-palette-background-gray);
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+	color: var(--mud-palette-text-secondary);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.todo-group-header.overdue {
+	color: var(--mud-palette-error);
+}
+
+.todo-group-header.due-today {
+	color: var(--mud-palette-warning);
+}
+
+.todo-group-count {
+	margin-left: 6px;
+	font-weight: 500;
+	color: var(--mud-palette-text-secondary);
+}
+
+.todo-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	padding: 6px 8px 8px 4px;
+	border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.todo-row:last-child {
+	border-bottom: none;
+}
+
+.todo-row:hover {
+	background: color-mix(in srgb, var(--mud-palette-background-gray) 50%, transparent);
+}
+
+.todo-row.busy {
+	opacity: 0.5;
+}
+
+.todo-check {
+	flex: 0 0 44px;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	min-height: 40px;
+}
+
+.todo-main {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding-top: 9px;
+}
+
+/* A button that looks like text: a tap opens the edit dialog. */
+.todo-title {
+	display: block;
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--mud-palette-text-primary);
+	font: inherit;
+	font-weight: 500;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+
+button.todo-title {
+	cursor: pointer;
+}
+
+button.todo-title:hover {
+	text-decoration: underline;
+}
+
+.todo-row.completed .todo-title {
+	color: var(--mud-palette-text-secondary);
+	text-decoration: line-through;
+}
+
+.todo-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	margin-top: 4px;
+	font-size: 0.75rem;
+	color: var(--mud-palette-text-secondary);
+}
+
+.todo-due.overdue {
+	color: var(--mud-palette-error);
+	font-weight: 600;
+}
+
+.todo-due.due-today {
+	color: var(--mud-palette-warning);
+	font-weight: 600;
+}
+
+/* Notes keep their line breaks; long notes are cut after three lines (the edit dialog shows all). */
+.todo-notes {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow: hidden;
+	margin-top: 6px;
+	font-size: 0.8125rem;
+	color: var(--mud-palette-text-secondary);
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
+.todo-menu {
+	flex: 0 0 40px;
+	display: flex;
+	justify-content: center;
+	padding-top: 2px;
+}
+
+.todo-more {
+	display: block;
+	padding: 10px 16px;
+	border-top: 1px solid var(--mud-palette-lines-default);
+	color: var(--mud-palette-text-secondary);
+	font-size: 0.8125rem;
+	text-decoration: none;
+}
+
+.todo-more:hover {
+	color: var(--mud-palette-text-primary);
+	text-decoration: underline;
+}
+
+.todo-empty {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 14px 16px;
+	border-style: dashed !important;
+}
+
+@media (max-width: 599.98px) {
+	.todo-add-form .todo-add-title {
+		flex-basis: 100%;
+	}
+
+	.todo-add-form > .mud-select:has(.todo-add-priority),
+	.todo-add-form > .mud-select:has(.todo-add-deadline) {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	.todo-add-form .todo-add-button {
+		flex: 1 1 100%;
+	}
+}
+
 /* ── Template: error banner and loading indicator ─────────────────────── */
 
 #blazor-error-ui {

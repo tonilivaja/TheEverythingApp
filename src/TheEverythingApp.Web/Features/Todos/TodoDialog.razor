@@ -1,0 +1,129 @@
+@using System.ComponentModel.DataAnnotations
+@inject TodosClient Todos
+
+@* Creates a to-do when Todo is null, otherwise edits it. Closes with the saved TodoResponse. *@
+<MudDialog>
+	<DialogContent>
+		<EditForm id="todo-form" Model="_model" OnValidSubmit="SaveAsync">
+			<DataAnnotationsValidator />
+
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Title" For="@(() => _model.Title)" Label="Title"
+				HelperText="Up to 200 characters" AutoFocus="true" Class="mb-3" />
+
+			<div class="d-flex flex-wrap gap-3 mb-3">
+				<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="TodoPriority" @bind-Value="_model.Priority" Label="Priority"
+					Style="min-width: 130px" Class="flex-grow-0">
+					<MudSelectItem Value="TodoPriority.High">High</MudSelectItem>
+					<MudSelectItem Value="TodoPriority.Medium">Medium</MudSelectItem>
+					<MudSelectItem Value="TodoPriority.Low">Low</MudSelectItem>
+				</MudSelect>
+				@* Null keeps the current deadline; offered only when the to-do has one. *@
+				<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="DeadlinePreset?" @bind-Value="_model.Deadline" Label="Deadline"
+					ToStringFunc="DeadlineText" HelperText="@DeadlineHelp" Style="min-width: 240px" Class="flex-grow-1">
+					@if (Todo?.DueDate is { } current)
+					{
+						<MudSelectItem T="DeadlinePreset?" Value="null">Keep · @TodoText.Date(current)</MudSelectItem>
+					}
+					@foreach (var preset in Deadline.All)
+					{
+						<MudSelectItem T="DeadlinePreset?" Value="preset">@Deadline.Text(preset, _today)</MudSelectItem>
+					}
+				</MudSelect>
+			</div>
+
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Notes" For="@(() => _model.Notes)" Label="Notes"
+				HelperText="Optional, up to 1000 characters" Lines="4" Sizing="InputSizing.Auto" MaxLines="12" Class="mb-3" />
+
+			@if (_error is not null)
+			{
+				<MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+			}
+		</EditForm>
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="Cancel">Cancel</MudButton>
+		<MudButton ButtonType="ButtonType.Submit" form="todo-form" Variant="Variant.Filled" Color="Color.Primary"
+			Disabled="_busy">Save</MudButton>
+	</DialogActions>
+</MudDialog>
+
+@code {
+	[CascadingParameter]
+	private IMudDialogInstance MudDialog { get; set; } = null!;
+
+	[Parameter]
+	public TodoResponse? Todo { get; set; }
+
+	private readonly DateOnly _today = LocalDate.Today;
+	private TodoForm _model = new();
+	private string? _error;
+	private bool _busy;
+
+	private DateOnly? SelectedDate =>
+		_model.Deadline is { } preset ? Deadline.Resolve(preset, _today) : Todo?.DueDate;
+
+	private string DeadlineHelp =>
+		SelectedDate is { } date ? TodoText.Due(date, _today) : "The to-do has no deadline";
+
+	protected override void OnInitialized()
+	{
+		if (Todo is not null)
+		{
+			_model = new TodoForm
+			{
+				Title = Todo.Title,
+				Notes = Todo.Notes,
+				Priority = Todo.Priority,
+				Deadline = Todo.DueDate is null ? DeadlinePreset.None : null
+			};
+		}
+	}
+
+	private string DeadlineText(DeadlinePreset? preset) =>
+		preset is { } value
+			? Deadline.Text(value, _today)
+			: Todo?.DueDate is { } current ? $"Keep · {TodoText.Date(current)}" : Deadline.Name(DeadlinePreset.None);
+
+	private void Cancel() => MudDialog.Cancel();
+
+	private async Task SaveAsync()
+	{
+		_busy = true;
+		_error = null;
+
+		var title = _model.Title.Trim();
+		var notes = string.IsNullOrWhiteSpace(_model.Notes) ? null : _model.Notes.Trim();
+
+		try
+		{
+			var saved = Todo is null
+				? await Todos.CreateAsync(new CreateTodoRequest(title, notes, _model.Priority, SelectedDate))
+				: await Todos.UpdateAsync(Todo.Id, new UpdateTodoRequest(title, notes, _model.Priority, SelectedDate));
+
+			MudDialog.Close(DialogResult.Ok(saved));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	// The rules repeat the ones on CreateTodoRequest and UpdateTodoRequest in Contracts.
+	private class TodoForm
+	{
+		[Required(ErrorMessage = "Enter a title.")]
+		[MaxLength(200, ErrorMessage = "A title cannot exceed 200 characters.")]
+		public string Title { get; set; } = string.Empty;
+
+		[MaxLength(1000, ErrorMessage = "Notes cannot exceed 1000 characters.")]
+		public string? Notes { get; set; }
+
+		public TodoPriority Priority { get; set; } = TodoPriority.Medium;
+
+		public DeadlinePreset? Deadline { get; set; } = DeadlinePreset.None;
+	}
+}

@@ -1,11 +1,12 @@
 @page "/"
 @inject HabitsClient Habits
+@inject TodosClient Todos
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 
 <PageTitle>Dashboard</PageTitle>
 
-<PageHeader Title="Dashboard" Subtitle="Your habits today and this week.">
+<PageHeader Title="Dashboard" Subtitle="Your habits this week and the to-dos that are due.">
 	<Actions>
 		<MudButton Href="habits/month" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.CalendarMonth">Open month view</MudButton>
 	</Actions>
@@ -102,7 +103,55 @@ else
 	</div>
 }
 
+<div class="section-header mt-8">
+	<div>
+		<MudText Typo="Typo.h6">To-do</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Overdue and due in the next @ReminderDays days</MudText>
+	</div>
+	<MudButton Href="todos" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@Icons.Material.Rounded.ArrowForward">All to-dos</MudButton>
+</div>
+
+@if (_todoError is not null)
+{
+	<MudAlert Severity="Severity.Error">@_todoError</MudAlert>
+	<MudButton OnClick="LoadTodosAsync" Class="mt-2">Try again</MudButton>
+}
+else if (_dueTodos is null)
+{
+	<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_dueTodos.Count == 0)
+{
+	<MudPaper Outlined="true" Class="todo-empty">
+		<MudIcon Icon="@Icons.Material.Rounded.TaskAlt" Size="Size.Small" Class="mud-text-secondary" />
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">
+			Nothing is due in the next @ReminderDays days.@(_otherOpenTodos > 0 ? $" {_otherOpenTodos} other open {(_otherOpenTodos == 1 ? "to-do" : "to-dos")}." : "")
+		</MudText>
+	</MudPaper>
+}
+else
+{
+	<MudPaper Outlined="true" Class="todo-group">
+		@foreach (var todo in _dueTodos)
+		{
+			<TodoRow Todo="todo" Today="_today" Busy="_busyTodoId == todo.Id" OnToggle="CompleteTodoAsync" OnOpen="EditTodoAsync" ShowNotes="false" />
+		}
+		@if (_otherOpenTodos > 0)
+		{
+			<a class="todo-more" href="todos">@_otherOpenTodos more open @(_otherOpenTodos == 1 ? "to-do" : "to-dos") with a later deadline or none</a>
+		}
+	</MudPaper>
+}
+
 @code {
+	// The dashboard lists open to-dos that are overdue or due within this many days.
+	private const int ReminderDays = 3;
+
+	private List<TodoResponse>? _dueTodos;
+	private int _otherOpenTodos;
+	private string? _todoError;
+	private int? _busyTodoId;
+
 	private List<HabitResponse>? _habits;
 	private Dictionary<(int HabitId, DateOnly Date), HabitEntryResponse> _entries = [];
 	private string? _loadError;
@@ -119,7 +168,53 @@ else
 
 	private string WeekRange => $"{HabitText.Date(_weekStart)} – {HabitText.Date(_weekStart.AddDays(6))}";
 
-	protected override Task OnInitializedAsync() => LoadAsync();
+	protected override Task OnInitializedAsync() => Task.WhenAll(LoadAsync(), LoadTodosAsync());
+
+	private async Task LoadTodosAsync()
+	{
+		_todoError = null;
+		var today = LocalDate.Today;
+		try
+		{
+			var open = (await Todos.GetAllAsync()).Where(t => !t.IsCompleted).ToList();
+			var due = open.Where(t => t.DueDate <= today.AddDays(ReminderDays)).ToList();
+
+			// Earliest deadline first, so overdue to-dos are at the top; high priority first on the same day.
+			_dueTodos = due.OrderBy(t => t.DueDate).ThenByDescending(t => t.Priority).ThenBy(t => t.CreatedAt).ToList();
+			_otherOpenTodos = open.Count - due.Count;
+		}
+		catch (ApiException ex)
+		{
+			_todoError = ex.Message;
+		}
+	}
+
+	private async Task CompleteTodoAsync(TodoResponse todo)
+	{
+		_busyTodoId = todo.Id;
+		try
+		{
+			await Todos.SetCompletedAsync(todo.Id, !todo.IsCompleted);
+			Snackbar.Add($"'{todo.Title}' completed.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		finally
+		{
+			_busyTodoId = null;
+		}
+		await LoadTodosAsync();
+	}
+
+	private async Task EditTodoAsync(TodoResponse todo)
+	{
+		var parameters = new DialogParameters<TodoDialog> { { x => x.Todo, todo } };
+		var dialog = await Dialogs.ShowAsync<TodoDialog>("Edit to-do", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadTodosAsync();
+	}
 
 	private async Task LoadAsync()
 	{

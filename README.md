@@ -3,7 +3,7 @@
 A personal assistant app for a single user. It currently tracks habits; more features are planned.
 
 - **Backend**: .NET 10 Web API with PostgreSQL, in `src/`
-- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration, the dashboard, the Habits pages and Settings (password, export and import).
+- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration, the dashboard, the Habits pages, the To-do pages and Settings (password, export and import).
 
 This file explains how to run and use the app on a local Windows machine. Project internals are documented in [AGENTS.md](AGENTS.md) and the skill it links to.
 
@@ -68,7 +68,7 @@ You stay signed in for 60 days. After that, the app shows the sign-in page again
 
 ### Habits
 
-The **Dashboard** (the first page after signing in) shows how many habits you have filled in today, how many are on track this week, the share of days in the last 7 days that met the goal (average of all habits), your best week streak, and a table of this week with every habit's ✓, ✗ or amount per day. Tap a day up to today to fill it in, the same as in the month view. **Month view** opens the month.
+The **Dashboard** (the first page after signing in) shows how many habits you have filled in today, how many are on track this week, the share of days in the last 7 days that met the goal (average of all habits), your best week streak, and a table of this week with every habit's ✓, ✗ or amount per day. Tap a day up to today to fill it in, the same as in the month view. **Month view** opens the month. Below the table, the dashboard lists your to-dos that are overdue or due in the next 3 days (see [To-do](#to-do)).
 
 Open **Month view** or **Habits** in the sidebar. All dates are the local date of the device you use, and are written as 22.12.2026., whatever the language of the browser.
 
@@ -99,15 +99,29 @@ The **Habits** page is for creating and managing habits and shows streak statist
 - **Change a habit**: the menu → **Edit**, or the pencil on the details page. Turning off **Active** hides the habit from the list and keeps its history; **Show inactive** shows it again.
 - **Delete a habit**: the menu → **Delete**. This deletes all its entries as well.
 
+### To-do
+
+Open **To-do** in the sidebar.
+
+- **Add a to-do**: type it in the field at the top and press Enter (or **Add**). Choose the priority (High, Medium, Low) and the deadline first; they stay set for the next one, so you can add several in a row. **New to-do** opens a dialog that also has notes (up to 1000 characters). A title can be up to 200 characters.
+- **Deadline**: you choose a period, and the app sets the date: in 1, 2 or 3 days, end of this week, end of next week, end of this month, end of this quarter, or end of this year, or no deadline. The list shows the date next to each choice. Weeks end on Sunday; quarters end on 31.3., 30.6., 30.9. and 31.12. There is no way to pick another date.
+- **The list** groups open to-dos by deadline: Overdue (red), Today, Next 7 days, Later, No deadline. In each group, high priority comes first. Notes show below the title.
+- **Complete a to-do**: check its box. It moves to **Completed** at the bottom. Uncheck it to reopen it.
+- **Change a to-do**: tap its title, or the menu (⋮) → **Edit**. To change the deadline, choose a new period; **Keep** leaves the date as it is.
+- **Archive**: the menu → **Archive**, or **Archive all completed** above the completed list. Archived to-dos are on the **Archived** page (sidebar or the button at the top), where you can **Restore** them or **Delete now**. An archived to-do is deleted automatically 7 days after it was archived; the Archived page shows the date.
+- **Delete**: the menu → **Delete**. This cannot be undone.
+- **Reminders**: the dashboard lists open to-dos that are overdue or due in the next 3 days. Check one there to complete it. The app sends no notifications.
+
 ### Settings
 
 Open **Settings** in the sidebar.
 
 - **Change your password**: enter the current password and the new one (at least 6 characters) twice. Devices that are already signed in stay signed in until their session ends.
-- **Export**: choose a period (all dates, this month, last month, this year, last year, or custom dates) and **Download**. The file is a JSON file with all your habits and their entries in that period. Keep it as a backup.
+- **Export**: choose a period (all dates, this month, last month, this year, last year, or custom dates) and **Download**. The file is a JSON file with all your habits and their entries in that period, and all your to-dos, including archived ones (the period does not apply to to-dos). Keep it as a backup.
 - **Import**: **Choose file** and pick a file exported from this app. The page shows what is in it. Choose which period of the file to import, and whether an entry in the file replaces an entry you already have on the same date (otherwise your entry is kept). Then **Import**.
   - Habits are matched by name. A habit you do not have is created as it is in the file. A habit you have keeps its settings; only its entries are imported.
   - A habit in the file with the same name as one of yours but another tracking type (for example Binary and Quantified) is not imported. The page names it.
+  - To-dos are all imported, whatever the period. A to-do with the same title and creation time as one you have is the same to-do: it is replaced when you chose to replace, otherwise kept. A to-do in the file that was archived more than 7 days ago is deleted after the import.
   - The import is complete or nothing is imported. A file can be up to 20 MB.
 
 ### API browser

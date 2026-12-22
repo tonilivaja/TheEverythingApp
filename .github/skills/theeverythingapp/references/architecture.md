@@ -171,12 +171,21 @@ TheEverythingApp.Web/
 │       ├── SettingsPage.razor     # /settings: password, export, import
 │       ├── DateRange.cs           # Period presets (this month, last year, custom...) and their dates
 │       └── DateRangeSelect.razor  # The period select with From and To for Custom
+│   └── Todos/
+│       ├── TodosClient.cs            # All /api/todos calls; throws ApiException
+│       ├── TodosPage.razor           # /todos: quick add, open to-dos by deadline, completed
+│       ├── ArchivedTodosPage.razor   # /todos/archived: restore or delete
+│       ├── TodoDialog.razor          # Create and edit
+│       ├── TodoRow.razor             # One to-do in a list (To-do pages and dashboard)
+│       ├── Deadline.cs               # Deadline presets (in 2 days, end of next week...) and their dates
+│       ├── TodoActions.cs            # Delete confirmation, sort by priority
+│       └── TodoText.cs               # Display formats: deadline as text, priority
 ├── Layout/
 │   ├── AppLogo.razor    # The logo: a check in a dark rounded square
 │   ├── AppTheme.cs      # MudBlazor theme: light and dark palette, font, typography
 │   └── MainLayout.razor # MudBlazor providers, sidebar, top bar with breadcrumbs, main content; dark mode follows the device
 ├── Pages/
-│   ├── Home.razor       # "/", the dashboard: today, this week
+│   ├── Home.razor       # "/", the dashboard: today, this week, to-dos due soon
 │   └── NotFound.razor
 └── wwwroot/
     ├── index.html                   # Loads MudBlazor CSS/JS and registers the service worker

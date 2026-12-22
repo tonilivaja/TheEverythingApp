@@ -39,10 +39,11 @@ Single-user authentication. No refresh tokens: a session lasts 60 days (`Jwt:Exp
 - **Page header** (`Common/PageHeader.razor`): every page starts with it: an optional back link, the title, an optional subtitle, and the page's buttons on the right
 - **Theme** (`Layout/AppTheme.cs`, `wwwroot/css/app.css`, decided 2026-12-22): neutral grays (the Tailwind "zinc" scale), a near-black primary color (white in dark mode) for filled buttons and the logo, green and red only for status, blue for today. White page, light-gray sidebar, cards with a 1 px border and a faint shadow, 6 px corners, the device's system font at 14 px, buttons without capital letters. Light or dark follows the device setting (`MudThemeProvider` with `GetSystemDarkModeAsync` on first render and `ObserveSystemDarkModeChange`), including the loading screen
 - **Top bar** (only when signed in; the sign-in and register pages show the logo above their card): a button that shows or hides the sidebar, breadcrumbs for the current page ("Habits / Month view", set in `MainLayout.Breadcrumbs` from the address), and today's date (hidden on phones)
-- **Sidebar** (`MudDrawer`, only when signed in): the logo (`Layout/AppLogo.razor`) and "Everything" at the top; Dashboard under "Overview", Month view and Habits under "Habits", Settings under "Account"; at the bottom the user's initial and name with a sign-out button. `DrawerVariant.Responsive` with `DrawerClipMode.Never`: full window height next to the top bar on wide screens, an overlay on narrow screens
-- `/` (`Pages/Home.razor`, "Dashboard"): loads the active habits, `GET /api/habits/stats` and the entries of the current week in parallel
+- **Sidebar** (`MudDrawer`, only when signed in): the logo (`Layout/AppLogo.razor`) and "Everything" at the top; Dashboard under "Overview", Month view and Habits under "Habits", To-do and Archived under "Tasks", Settings under "Account"; at the bottom the user's initial and name with a sign-out button. `DrawerVariant.Responsive` with `DrawerClipMode.Never`: full window height next to the top bar on wide screens, an overlay on narrow screens
+- `/` (`Pages/Home.razor`, "Dashboard"): loads the active habits, `GET /api/habits/stats`, the entries of the current week and `GET /api/todos` in parallel. The habits and the to-dos load and fail independently
   - Four numbers: logged today (habits with an entry today, done or not done, of all active habits), on track this week (green week summaries of the habits with a goal; the note counts the red ones), the average `GoalRateLast7Days`, and the best `CurrentWeekStreak` with the habit's name
   - "This week": a table with one row per habit and one column per day (Monday to Sunday, today highlighted): ✓, ✗, the amount, or "–" for a past day without an entry; the last column is the week summary from `MonthGrid.Summarize` as a status label. Rows follow the habit order. A day up to today can be tapped, with the same behavior as in the month view (`HabitActions.EditDayAsync`); after a change the whole page loads again, so the numbers update. A dot marks an entry with notes
+  - "To-do" (the reminders): open to-dos that are overdue or due within 3 days (`ReminderDays` in `Home.razor`), earliest deadline first, then high priority first. The check box completes a to-do, a tap on the title opens `TodoDialog`. A line below the list counts the other open to-dos and links to `/todos`. Shown also when there are no habits
 - `/login`: username and password. Bad credentials show "Invalid username or password." Any other failure shows the HTTP status code
 - `/register`: username (3 to 15 characters), password (at least 6), and confirm password. After registering, the app logs in automatically. `409` shows "The username '...' is already taken."
 - A "Not found" page for any route that does not exist
@@ -58,8 +59,8 @@ Implementation: `CookieAuthenticationStateProvider` and `SessionExpiredHandler` 
 `/settings` (`Web/Features/Settings/SettingsPage.razor`), in the sidebar under "Account". Calls go through `SettingsClient`. Three sections, each a card with a description on the left and the controls on the right (stacked on phones):
 
 - **Password**: current password, new password (at least 6), confirmation; `POST /api/auth/change-password`. A wrong current password shows the API's message
-- **Export**: a period (`DateRangeSelect`: All dates, This month, Last month, This year, Last year, Custom with From and To) and a Download button. The button is a link to `GET /api/data/export?from=&to=` with the `download` attribute, so the browser saves the file and the Blazor router does not handle the link
-- **Import**: choose a `.json` file (`MudFileUpload`, at most 20 MB). The page reads it in the browser and shows the file name, export date, number of habits and entries, and their first and last date; a file that is not a `DataExport` or has another `FormatVersion` shows an error. Then a period for the entries to import (the same presets, applied to the dates in the file), the number of entries in that period, "Replace entries that already exist on the same date", and Import (`POST /api/data/import`). The result shows the counts from `ImportResult`, and a warning for habits with another tracking type
+- **Export**: a period (`DateRangeSelect`: All dates, This month, Last month, This year, Last year, Custom with From and To; it applies to habit entries, the file always has all to-dos) and a Download button. The button is a link to `GET /api/data/export?from=&to=` with the `download` attribute, so the browser saves the file and the Blazor router does not handle the link
+- **Import**: choose a `.json` file (`MudFileUpload`, at most 20 MB). The page reads it in the browser and shows the file name, export date, number of habits and entries, their first and last date, and the number of to-dos; a file that is not a `DataExport` or has another `FormatVersion` shows an error. Then a period for the entries to import (the same presets, applied to the dates in the file), the number of entries in that period, "Replace entries that already exist on the same date, and to-dos that already exist", and Import (`POST /api/data/import`). The result shows the counts from `ImportResult`, and a warning for habits with another tracking type
 
 ### Habits pages
 
@@ -89,6 +90,19 @@ In `Web/Features/Habits/`. All API calls go through `HabitsClient`. "Today" is a
 - `LabelsInput`: selected labels as chips (click × to remove), a text field to add a new one (Enter or +), and the labels used before (`GET .../labels`) as chips to add with one click. At most 10 labels of up to 30 characters. The entry dialog has a disabled hidden submit button, so Enter in the label field does not submit the form
 - Deleting a habit asks for confirmation and suggests setting it inactive instead, to keep the history
 - Errors from the API are shown in the dialog that caused them, or as a snackbar
+
+### To-do pages
+
+In `Web/Features/Todos/`. All API calls go through `TodosClient`. "Today" is the device's local date (`LocalDate.Today`).
+
+- `/todos` (`TodosPage`): the subtitle counts the open and the overdue to-dos; buttons for Archived and New to-do
+  - Quick add: a title field (Enter adds the to-do), Priority and Deadline, and Add. Priority and deadline are kept for the next to-do, and the title field keeps the focus. The form has no validator (an empty field would show an error each time it loses focus); Add is disabled while the title is empty, and `MaxLength="200"` limits the field
+  - Open to-dos in groups by deadline: Overdue, Today, Next 7 days, Later, No deadline (empty groups are not shown). In a group: high priority first, then the earliest deadline, then the oldest (`TodoActions.ByPriority`)
+  - Completed to-dos below, the last completed first, with "Archive all completed" (`POST /api/todos/archive-completed`)
+  - A row (`TodoRow`): a check box (complete or reopen), the title (a tap opens `TodoDialog`), the priority label (High red, Medium grey, Low a grey badge), for an open to-do the deadline as text ("Overdue by 2 days", "Due today", "Due in 3 days"; red when overdue, amber when due today) and the date, for a completed one the completion date, and the notes (up to three lines, line breaks kept; not shown for completed to-dos). A menu: Edit, Archive, Delete (after a confirmation)
+- `/todos/archived` (`ArchivedTodosPage`): archived to-dos, the last archived first, with the archive date and the date they will be deleted (`ArchivedAt` + `TodoResponse.ArchivedDaysKept` days). A menu: Restore, Delete now
+- `TodoDialog`: create or edit. Title (up to 200), Priority (default Medium), Deadline, Notes (up to 1000, the field grows with the text)
+- Deadline (`Deadline.cs`): the user picks a period and the app stores the date. `DeadlinePreset`: No deadline, in 1, 2 or 3 days, end of this week, end of next week, end of this month, end of this quarter, end of this year. Weeks end on Sunday (on a Sunday, "end of this week" is today); quarters end on 31.3., 30.6., 30.9. and 31.12. Each option shows the resulting date. When editing a to-do that has a deadline, the first option is "Keep · {date}" (the select's value is `null`) and is selected; the helper text below the select shows the chosen deadline as text. There is no date picker
 
 ---
 
@@ -160,26 +174,64 @@ A habit starts on the day it was created, or on its first entry if that is earli
 
 ---
 
-## Data (`/api/data`)
+## To-dos (`/api/todos`)
 
-Export and import of all habit data as a JSON file, for backups and for moving data. No tables of its own: `DataService` (`Infrastructure/Features/Data/`) reads and writes habits and entries.
+A to-do list with priorities and deadlines. Decided 2026-12-22. Reminders are not stored and not sent: the dashboard and the To-do page show what is overdue or due soon.
+
+**Entities:**
+- `TodoItem` — `Id (private set)`, `Title` (max 200), `Notes?` (max 1000), `Priority` (`TodoPriority`), `DueDate?` (`DateOnly`, the user's local date), `IsCompleted`, `CompletedAt?` (UTC, set only while completed), `ArchivedAt?` (UTC, set while archived), `CreatedAt`
+- `TodoPriority` enum (`Contracts`) — `Low`, `Medium`, `High`. In JSON a number (`0`, `1`, `2`); in the database a string (max 10)
+
+**Rules:**
+- Title and notes are trimmed; empty notes are stored as null
+- Completing sets `CompletedAt` to now; completing again keeps the first time. Reopening clears it
+- An archived to-do is not in `GET /api/todos` but in `GET /api/todos/archived`. It is deleted when it has been archived for more than `TodoResponse.ArchivedDaysKept` (7) days. There is no background job (the app scales to zero): `GET /api/todos` and `GET /api/todos/archived` delete expired to-dos first. Open and completed to-dos can both be archived
+- `GET /api/todos` sorts open to-dos first (deadline, none last; then priority, high first; then the oldest), then completed ones (the last completed first). Priority is stored as text, so the service sorts in memory
 
 **Endpoints:**
 | Method | Route | Auth | Description |
 |---|---|---|---|
-| GET | `/api/data/export` | Yes | All habits (sorted like `/api/habits`), each with its entries from `from` to `to` (both included, each optional; `400` when `from` is after `to`). Returned as a file download (`Content-Disposition: attachment`), indented JSON, named `everything-export-all.json` or `everything-export-{from}_{to}.json` |
+| GET | `/api/todos` | Yes | Open and completed to-dos that are not archived |
+| GET | `/api/todos/archived` | Yes | Archived to-dos, the last archived first |
+| GET | `/api/todos/{id}` | Yes | Get single to-do |
+| POST | `/api/todos` | Yes | `CreateTodoRequest(Title, Notes?, Priority = Medium, DueDate?)`. `201` |
+| PUT | `/api/todos/{id}` | Yes | `UpdateTodoRequest`, the same fields; all are replaced. Does not change completed or archived |
+| DELETE | `/api/todos/{id}` | Yes | Delete at once. `204` |
+| POST | `/api/todos/{id}/complete` | Yes | Mark as completed. Returns `TodoResponse` |
+| POST | `/api/todos/{id}/reopen` | Yes | Mark as open. Returns `TodoResponse` |
+| POST | `/api/todos/{id}/archive` | Yes | Archive. Returns `TodoResponse` |
+| POST | `/api/todos/{id}/restore` | Yes | Move back from the archive. Returns `TodoResponse` |
+| POST | `/api/todos/archive-completed` | Yes | Archive all completed to-dos that are not archived. Returns `ArchiveCompletedResponse(Archived)` |
+
+All endpoints with an id return `404` when the to-do does not exist. `TodoResponse(Id, Title, Notes?, Priority, DueDate?, IsCompleted, CompletedAt?, ArchivedAt?, CreatedAt)`.
+
+**Migrations applied:**
+- `AddTodoItems` (2026-12-22) — `TodoItems` table
+
+---
+
+## Data (`/api/data`)
+
+Export and import of all habit data and to-dos as a JSON file, for backups and for moving data. No tables of its own: `DataService` (`Infrastructure/Features/Data/`) reads and writes habits, entries and to-dos.
+
+**Endpoints:**
+| Method | Route | Auth | Description |
+|---|---|---|---|
+| GET | `/api/data/export` | Yes | All habits (sorted like `/api/habits`), each with its entries from `from` to `to` (both included, each optional; `400` when `from` is after `to`), and all to-dos, archived ones included (the dates do not apply to them). Returned as a file download (`Content-Disposition: attachment`), indented JSON, named `everything-export-all.json` or `everything-export-{from}_{to}.json` |
 | POST | `/api/data/import` | Yes | `ImportRequest`, at most 20 MB. Returns `ImportResult`. `400` with validation errors when the file breaks a field limit or has another `FormatVersion` |
 
 **DTOs** (`Contracts/Features/Data/DataDtos.cs`):
-- `DataExport(FormatVersion, ExportedAt, From?, To?, Habits)` — the file. `FormatVersion` is 1 (`DataExport.CurrentFormatVersion`); raise it when older files can no longer be read. No database ids: habits are matched by name
+- `DataExport(FormatVersion, ExportedAt, From?, To?, Habits, Todos?)` — the file. `FormatVersion` is 1 (`DataExport.CurrentFormatVersion`); raise it when older files can no longer be read. `Todos` was added on 2026-12-22 without raising the version: it is optional, so files exported before still import. No database ids: habits are matched by name, to-dos by title and creation time
 - `ExportHabit(Name, Description?, TrackingType, TargetValue?, TargetUnit?, IsActive, CreatedAt, GoalDirection, WeeklyGoalDays?, UsesLabels, Entries)` — `TrackingType` and `GoalDirection` are written as text (`"Binary"`, `"AtMost"`) with a `JsonStringEnumConverter` on the property, unlike the rest of the API, so the file is readable and does not depend on the order of the enum values. The same field limits as `CreateHabitRequest`
 - `ExportEntry(Date, ActualValue?, Notes?, Labels?, IsDone)` — the same limits as `LogEntryRequest`; `Labels` is left out when empty
-- `ImportRequest(Data, From?, To?, ReplaceExisting)` — only entries of the file from `From` to `To` are imported
-- `ImportResult(HabitsCreated, EntriesCreated, EntriesReplaced, EntriesSkipped, HabitsWithOtherType)`
+- `ExportTodo(Title, Notes?, Priority, DueDate?, IsCompleted, CompletedAt?, ArchivedAt?, CreatedAt)` — `Priority` as text (`"High"`); the same limits as `CreateTodoRequest`
+- `ImportRequest(Data, From?, To?, ReplaceExisting)` — only entries of the file from `From` to `To` are imported; to-dos are always all imported
+- `ImportResult(HabitsCreated, EntriesCreated, EntriesReplaced, EntriesSkipped, HabitsWithOtherType, TodosCreated, TodosReplaced, TodosSkipped)`
 
 **Import rules:**
 - One transaction: everything is imported, or nothing
 - A habit is matched by name, ignoring case. A habit that does not exist is created as defined in the file, after the existing habits in the order. An existing habit keeps its settings
 - An existing habit with another tracking type is not changed; its name is returned in `HabitsWithOtherType` and its entries are skipped
 - An entry on a date that already has one: replaced when `ReplaceExisting`, otherwise skipped and counted in `EntriesSkipped`. Two entries of one habit on the same date in the file: the last one is used
+- A to-do with the same title and `CreatedAt` as an existing one is the same to-do: replaced when `ReplaceExisting`, otherwise skipped. Others are created with all their fields, including the completed and archived state. `CompletedAt` is stored only when `IsCompleted` (the creation time if the file has none). An imported to-do archived more than 7 days ago is deleted the next time a list is read
 - The same rules as logging an entry: a Quantified entry is always done; labels only for habits with `UsesLabels` and only when done, trimmed and without duplicates. In addition, a value is imported only for Quantified habits (`POST .../entries` stores a value sent for a Binary habit)

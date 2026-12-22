@@ -2,11 +2,12 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using TheEverythingApp.Contracts.Common;
 using TheEverythingApp.Contracts.Features.Habits;
+using TheEverythingApp.Contracts.Features.Todos;
 
 namespace TheEverythingApp.Contracts.Features.Data;
 
 // The export file (GET /api/data/export) and the body of an import. The file has no database ids: on import,
-// habits are matched by name. Enums are written as text, so the file stays readable and does not depend on
+// habits are matched by name, to-dos by title and creation time. Enums are written as text, so the file stays readable and does not depend on
 // the order of the enum values.
 public record DataExport(
 	// Raised when the format changes in a way that older files cannot be read with.
@@ -17,7 +18,9 @@ public record DataExport(
 	DateOnly? From,
 	DateOnly? To,
 	[Required]
-	List<ExportHabit> Habits)
+	List<ExportHabit> Habits,
+	// All to-dos, archived ones included; the date range does not apply to them. Null in files exported before to-dos existed.
+	List<ExportTodo>? Todos = null)
 {
 	public const int CurrentFormatVersion = 1;
 }
@@ -66,14 +69,32 @@ public record ExportEntry(
 
 	bool IsDone);
 
+public record ExportTodo(
+	[Required]
+	[MaxLength(200, ErrorMessage = "A to-do title cannot exceed 200 characters.")]
+	string Title,
+
+	[MaxLength(1000, ErrorMessage = "To-do notes cannot exceed 1000 characters.")]
+	string? Notes,
+
+	[property: JsonConverter(typeof(JsonStringEnumConverter<TodoPriority>))]
+	TodoPriority Priority,
+
+	DateOnly? DueDate,
+	bool IsCompleted,
+	DateTime? CompletedAt,
+	DateTime? ArchivedAt,
+	DateTime CreatedAt);
+
 public record ImportRequest(
 	[Required]
 	DataExport Data,
-	// Only entries from From to To (both included) are imported; null means no limit on that side.
+	// Only entries from From to To (both included) are imported; null means no limit on that side. To-dos are always all imported.
 	DateOnly? From,
 	DateOnly? To,
-	// True: an entry in the file replaces an existing entry of the same habit on the same date.
-	// False: existing entries are kept and those in the file are skipped.
+	// True: an entry in the file replaces an existing entry of the same habit on the same date, and a to-do
+	// replaces the existing to-do with the same title and creation time.
+	// False: existing entries and to-dos are kept and those in the file are skipped.
 	bool ReplaceExisting);
 
 public record ImportResult(
@@ -83,4 +104,7 @@ public record ImportResult(
 	// Entries skipped because the date already had an entry (ReplaceExisting false).
 	int EntriesSkipped,
 	// Habits in the file whose name matches an existing habit with a different tracking type; their entries are not imported.
-	IReadOnlyList<string> HabitsWithOtherType);
+	IReadOnlyList<string> HabitsWithOtherType,
+	int TodosCreated,
+	int TodosReplaced,
+	int TodosSkipped);

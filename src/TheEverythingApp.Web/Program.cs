@@ -7,6 +7,7 @@ using TheEverythingApp.Web;
 using TheEverythingApp.Web.Features.Auth;
 using TheEverythingApp.Web.Features.Habits;
 using TheEverythingApp.Web.Features.Settings;
+using TheEverythingApp.Web.Features.Todos;
 
 // The same formats on every device, whatever the browser language: English texts, the Croatian date
 // format (22.12.2026.), Monday as the first day of the week, and numbers as 2,300.5.
@@ -36,6 +37,7 @@ builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredServ
 
 builder.Services.AddScoped<HabitsClient>();
 builder.Services.AddScoped<SettingsClient>();
+builder.Services.AddScoped<TodosClient>();
 
 builder.Services.AddMudServices();
 

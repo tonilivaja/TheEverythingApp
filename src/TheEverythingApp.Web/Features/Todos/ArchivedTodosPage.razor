@@ -1,0 +1,117 @@
+@page "/todos/archived"
+@inject TodosClient Todos
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Archived to-dos</PageTitle>
+
+<PageHeader Title="Archived" BackHref="todos" BackText="To-do"
+	Subtitle="@($"Archived to-dos are deleted {TodoResponse.ArchivedDaysKept} days after they were archived. Restore one to move it back to the list.")" />
+
+@if (_todos is null)
+{
+	@if (_loadError is null)
+	{
+		<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+	}
+	else
+	{
+		<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+		<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+	}
+}
+else if (_todos.Count == 0)
+{
+	<MudPaper Outlined="true" Class="empty-state">
+		<MudIcon Icon="@Icons.Material.Rounded.Inventory2" Size="Size.Large" Class="mud-text-secondary" />
+		<MudText Typo="Typo.h6">Nothing archived</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Completed to-dos can be archived on the <MudLink Href="todos">To-do</MudLink> page.</MudText>
+	</MudPaper>
+}
+else
+{
+	<MudPaper Outlined="true" Class="todo-group">
+		<div class="todo-group-header">
+			<span>Archived <span class="todo-group-count">@_todos.Count</span></span>
+		</div>
+		@foreach (var todo in _todos)
+		{
+			<TodoRow Todo="todo" Today="_today" Busy="_busyId == todo.Id">
+				<Details>
+					@if (todo.ArchivedAt is { } archivedAt)
+					{
+						<span>Archived @TodoText.Date(archivedAt)</span>
+						<span>Deleted on @TodoText.Date(archivedAt.AddDays(TodoResponse.ArchivedDaysKept))</span>
+					}
+				</Details>
+				<Actions>
+					<MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+						aria-label="@($"Actions: {todo.Title}")">
+						<MudMenuItem Icon="@Icons.Material.Rounded.Unarchive" OnClick="() => RestoreAsync(todo)">Restore</MudMenuItem>
+						<MudMenuItem Icon="@Icons.Material.Rounded.Delete" OnClick="() => DeleteAsync(todo)">Delete now</MudMenuItem>
+					</MudMenu>
+				</Actions>
+			</TodoRow>
+		}
+	</MudPaper>
+}
+
+@code {
+	private List<TodoResponse>? _todos;
+	private string? _loadError;
+	private int? _busyId;
+	private DateOnly _today;
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		_today = LocalDate.Today;
+		try
+		{
+			_todos = await Todos.GetArchivedAsync();
+		}
+		catch (ApiException ex)
+		{
+			_todos = null;
+			_loadError = ex.Message;
+		}
+	}
+
+	private async Task RestoreAsync(TodoResponse todo)
+	{
+		_busyId = todo.Id;
+		try
+		{
+			await Todos.SetArchivedAsync(todo.Id, false);
+			Snackbar.Add("Restored to the to-do list.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		finally
+		{
+			_busyId = null;
+		}
+		await LoadAsync();
+	}
+
+	private async Task DeleteAsync(TodoResponse todo)
+	{
+		if (await TodoActions.ConfirmDeleteAsync(Dialogs, todo) != true)
+			return;
+
+		try
+		{
+			await Todos.DeleteAsync(todo.Id);
+			Snackbar.Add("To-do deleted.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+}

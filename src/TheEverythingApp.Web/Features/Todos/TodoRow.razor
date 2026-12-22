@@ -1,0 +1,75 @@
+@* One to-do in a list: the check box, the title with priority, deadline and notes, and the actions on the right. *@
+<div class="todo-row @(Todo.IsCompleted ? "completed" : null) @(Busy ? "busy" : null)">
+	<div class="todo-check">
+		@if (OnToggle.HasDelegate)
+		{
+			<MudCheckBox T="bool" Value="Todo.IsCompleted" ValueChanged="_ => OnToggle.InvokeAsync(Todo)" Disabled="Busy" Color="Color.Success"
+				aria-label="@($"{(Todo.IsCompleted ? "Not done" : "Done")}: {Todo.Title}")" />
+		}
+		else
+		{
+			<MudIcon Icon="@(Todo.IsCompleted ? Icons.Material.Rounded.CheckCircle : Icons.Material.Rounded.RadioButtonUnchecked)"
+				Size="Size.Small" Class="mud-text-secondary" title="@(Todo.IsCompleted ? "Completed" : "Open")" />
+		}
+	</div>
+	<div class="todo-main">
+		@if (OnOpen.HasDelegate)
+		{
+			<button type="button" class="todo-title" @onclick="() => OnOpen.InvokeAsync(Todo)">@Todo.Title</button>
+		}
+		else
+		{
+			<span class="todo-title">@Todo.Title</span>
+		}
+		<div class="todo-meta">
+			<span class="@TodoText.PriorityClass(Todo.Priority)" title="Priority">@TodoText.Priority(Todo.Priority)</span>
+			@if (Todo.IsCompleted && Todo.CompletedAt is { } completedAt)
+			{
+				<span>Completed @TodoText.Date(completedAt)</span>
+			}
+			else if (Todo.DueDate is { } due)
+			{
+				<span class="@TodoText.DueClass(due, Today)">@TodoText.Due(due, Today)</span>
+				<span>@TodoText.Date(due)</span>
+			}
+			@Details
+		</div>
+		@if (!string.IsNullOrEmpty(Todo.Notes) && ShowNotes)
+		{
+			<div class="todo-notes">@Todo.Notes</div>
+		}
+	</div>
+	@if (Actions is not null)
+	{
+		<div class="todo-menu">@Actions</div>
+	}
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public TodoResponse Todo { get; set; } = null!;
+
+	[Parameter]
+	public DateOnly Today { get; set; }
+
+	[Parameter]
+	public bool Busy { get; set; }
+
+	[Parameter]
+	public bool ShowNotes { get; set; } = true;
+
+	// Without it, the row shows the state as an icon instead of a check box.
+	[Parameter]
+	public EventCallback<TodoResponse> OnToggle { get; set; }
+
+	// Without it, the title is plain text.
+	[Parameter]
+	public EventCallback<TodoResponse> OnOpen { get; set; }
+
+	// More items for the line below the title.
+	[Parameter]
+	public RenderFragment? Details { get; set; }
+
+	[Parameter]
+	public RenderFragment? Actions { get; set; }
+}
