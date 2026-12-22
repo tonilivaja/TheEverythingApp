@@ -7,9 +7,10 @@
 3. **Habits month view and visual theme** ✅ — done 2026-12-22; see [Habits month view](#habits-month-view) below
 4. **Before go-live** ✅ — done 2026-12-22: 60-day session, password change, JSON export and import by period, week streaks and goal rates, filling in the week on the dashboard, habit order, a dot for entries with notes (see [features.md](./features.md))
 5. **To-do** ✅ — done 2026-12-22: to-dos with priorities, deadlines chosen as a period, archive with automatic deletion after 7 days, reminders on the dashboard, in the export and import (see [features.md](./features.md#to-dos-apitodos))
-6. **Deployment to Azure** — next; see [Deployment to Azure](#deployment-to-azure) below
-7. **Tests** — unit + integration test projects (tests/ folder, empty)
-8. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
+6. **Workouts** ✅ — done 2026-12-22: workout types with kind and muscle groups, a workout log with statistics by period and type, a habit filled in from the workouts, in the export and import (see [features.md](./features.md#workouts-apiworkouts))
+7. **Deployment to Azure** — next; see [Deployment to Azure](#deployment-to-azure) below
+8. **Tests** — unit + integration test projects (tests/ folder, empty)
+9. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
 
 ## Frontend (Blazor)
 
@@ -229,6 +230,9 @@ Track books — want to read, currently reading, finished.
 | To-do deadlines | Chosen as a period (in 1, 2 or 3 days, end of this or next week, end of month, quarter or year); the date is computed in the browser and stored | Owner's request 2026-12-22: quicker than a date picker. No custom date |
 | Archived to-dos | Deleted 7 days after they were archived, when a to-do list is read | Owner's request 2026-12-22, to keep the To-do page short. No background job, because the app scales to zero |
 | To-dos in the export | Always all, archived included; the period applies only to habit entries; matched by title and creation time on import | Owner's decision 2026-12-22 |
+| Workouts | A separate feature (Training in the sidebar) with workout types; no sets, repetitions or weights; kinds Strength, Cardio, Mobility; a fixed list of 12 muscle groups | Owner's decision 2026-12-22. Before, training was a Binary habit with labels; old data is not converted |
+| Habit linked to workouts | At most one Binary habit, set on create, always first, not reorderable, no entries of its own: a day with a workout is done, a past day without one is not done | Owner's decision 2026-12-22, so the habit lists still show training |
+| Deleting a workout type | Not allowed while it has workouts; set it inactive instead | Keeps the history and the statistics |
 | Stats | Computed on the fly | Single user, max ~1500 entries per habit, Postgres handles it trivially |
 | TrackingType immutable after creation | Yes | Changing it would invalidate existing entries |
 | ORM | EF Core | Migration story is worth it; Dapper available as escape hatch via `FromSqlRaw` |

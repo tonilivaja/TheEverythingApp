@@ -180,6 +180,13 @@ TheEverythingApp.Web/
 │       ├── Deadline.cs               # Deadline presets (in 2 days, end of next week...) and their dates
 │       ├── TodoActions.cs            # Delete confirmation, sort by priority
 │       └── TodoText.cs               # Display formats: deadline as text, priority
+│   └── Workouts/
+│       ├── WorkoutsClient.cs         # All /api/workouts calls; throws ApiException
+│       ├── WorkoutsPage.razor        # /workouts: period and type filter, totals, breakdowns, the log
+│       ├── WorkoutTypesPage.razor    # /workouts/types: the workout types
+│       ├── WorkoutDialog.razor       # Log or edit a workout; can create a type
+│       ├── WorkoutTypeDialog.razor   # Create and edit a workout type
+│       └── WorkoutText.cs            # Display formats: muscle group, kind, duration
 ├── Layout/
 │   ├── AppLogo.razor    # The logo: a check in a dark rounded square
 │   ├── AppTheme.cs      # MudBlazor theme: light and dark palette, font, typography

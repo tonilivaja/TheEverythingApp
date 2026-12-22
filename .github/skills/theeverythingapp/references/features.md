@@ -39,7 +39,7 @@ Single-user authentication. No refresh tokens: a session lasts 60 days (`Jwt:Exp
 - **Page header** (`Common/PageHeader.razor`): every page starts with it: an optional back link, the title, an optional subtitle, and the page's buttons on the right
 - **Theme** (`Layout/AppTheme.cs`, `wwwroot/css/app.css`, decided 2026-12-22): neutral grays (the Tailwind "zinc" scale), a near-black primary color (white in dark mode) for filled buttons and the logo, green and red only for status, blue for today. White page, light-gray sidebar, cards with a 1 px border and a faint shadow, 6 px corners, the device's system font at 14 px, buttons without capital letters. Light or dark follows the device setting (`MudThemeProvider` with `GetSystemDarkModeAsync` on first render and `ObserveSystemDarkModeChange`), including the loading screen
 - **Top bar** (only when signed in; the sign-in and register pages show the logo above their card): a button that shows or hides the sidebar, breadcrumbs for the current page ("Habits / Month view", set in `MainLayout.Breadcrumbs` from the address), and today's date (hidden on phones)
-- **Sidebar** (`MudDrawer`, only when signed in): the logo (`Layout/AppLogo.razor`) and "Everything" at the top; Dashboard under "Overview", Month view and Habits under "Habits", To-do and Archived under "Tasks", Settings under "Account"; at the bottom the user's initial and name with a sign-out button. `DrawerVariant.Responsive` with `DrawerClipMode.Never`: full window height next to the top bar on wide screens, an overlay on narrow screens
+- **Sidebar** (`MudDrawer`, only when signed in): the logo (`Layout/AppLogo.razor`) and "Everything" at the top; Dashboard under "Overview", Month view and Habits under "Habits", Workouts and Workout types under "Training", To-do and Archived under "Tasks", Settings under "Account"; at the bottom the user's initial and name with a sign-out button. `DrawerVariant.Responsive` with `DrawerClipMode.Never`: full window height next to the top bar on wide screens, an overlay on narrow screens
 - `/` (`Pages/Home.razor`, "Dashboard"): loads the active habits, `GET /api/habits/stats`, the entries of the current week and `GET /api/todos` in parallel. The habits and the to-dos load and fail independently
   - Four numbers: logged today (habits with an entry today, done or not done, of all active habits), on track this week (green week summaries of the habits with a goal; the note counts the red ones), the average `GoalRateLast7Days`, and the best `CurrentWeekStreak` with the habit's name
   - "This week": a table with one row per habit and one column per day (Monday to Sunday, today highlighted): ✓, ✗, the amount, or "–" for a past day without an entry; the last column is the week summary from `MonthGrid.Summarize` as a status label. Rows follow the habit order. A day up to today can be tapped, with the same behavior as in the month view (`HabitActions.EditDayAsync`); after a change the whole page loads again, so the numbers update. A dot marks an entry with notes
@@ -59,8 +59,8 @@ Implementation: `CookieAuthenticationStateProvider` and `SessionExpiredHandler` 
 `/settings` (`Web/Features/Settings/SettingsPage.razor`), in the sidebar under "Account". Calls go through `SettingsClient`. Three sections, each a card with a description on the left and the controls on the right (stacked on phones):
 
 - **Password**: current password, new password (at least 6), confirmation; `POST /api/auth/change-password`. A wrong current password shows the API's message
-- **Export**: a period (`DateRangeSelect`: All dates, This month, Last month, This year, Last year, Custom with From and To; it applies to habit entries, the file always has all to-dos) and a Download button. The button is a link to `GET /api/data/export?from=&to=` with the `download` attribute, so the browser saves the file and the Blazor router does not handle the link
-- **Import**: choose a `.json` file (`MudFileUpload`, at most 20 MB). The page reads it in the browser and shows the file name, export date, number of habits and entries, their first and last date, and the number of to-dos; a file that is not a `DataExport` or has another `FormatVersion` shows an error. Then a period for the entries to import (the same presets, applied to the dates in the file), the number of entries in that period, "Replace entries that already exist on the same date, and to-dos that already exist", and Import (`POST /api/data/import`). The result shows the counts from `ImportResult`, and a warning for habits with another tracking type
+- **Export**: a period (`DateRangeSelect`: All dates, This week, Last week, This month, Last month, This year, Last year, Custom with From and To; it applies to habit entries and workouts, the file always has all workout types and to-dos) and a Download button. The button is a link to `GET /api/data/export?from=&to=` with the `download` attribute, so the browser saves the file and the Blazor router does not handle the link
+- **Import**: choose a `.json` file (`MudFileUpload`, at most 20 MB). The page reads it in the browser and shows the file name, export date, number of habits and entries, their first and last date, the number of to-dos, workouts and workout types; a file that is not a `DataExport` or has another `FormatVersion` shows an error. Then a period for the entries to import (the same presets, applied to the dates in the file), the number of entries and workouts in that period, "Replace entries that already exist on the same date, and to-dos and workouts that already exist", and Import (`POST /api/data/import`). The result shows the counts from `ImportResult`, and a warning for habits with another tracking type
 
 ### Habits pages
 
@@ -72,7 +72,7 @@ In `Web/Features/Habits/`. All API calls go through `HabitsClient`. "Today" is a
   - Loads `GET /api/habits?includeInactive=true` and `GET /api/habits/entries` (Monday of the first week to Sunday of the last) in parallel. Columns: active habits, plus inactive habits that have entries in these weeks, in the habit order (`SortOrder`). Each header shows the name (a link to the details page) and the goal in short form ("≤ 2,200 kcal", "≥ 4/7")
   - One table for the whole month: one row per day and a summary row ("Week {ISO week number}") after each Sunday. The table scrolls in both directions inside its own box; the header row and the day column stay in place. Today's row is highlighted; when the page shows the current month it scrolls to today's row on load
   - Cells: ✓ for a done Binary entry (its labels instead for a habit with labels), a red ✗ for a not-done Binary entry, the amount for a Quantified entry, "–" for a past day without an entry (Binary) or without a value (Quantified). An entry with notes has a small blue dot after its value (class `has-note`) and the notes as a tooltip; the details page lists them. Future days cannot be edited
-  - Tapping a cell (`HabitActions.EditDayAsync`, shared with the dashboard): a Binary habit without labels changes at once: empty → done (`POST`) → not done (`PUT` with `IsDone = false`) → empty (`DELETE`). Any other habit opens `EntryDialog` for that day: a new entry starts with an empty amount (not the target), an existing entry is edited with `PUT .../entries/{entryId}` and can be deleted. After a change the page reloads the entries
+  - Tapping a cell (`HabitActions.EditDayAsync`, shared with the dashboard): for the habit linked to workouts it opens `WorkoutDialog` for a new workout on that day. A Binary habit without labels changes at once: empty → done (`POST`) → not done (`PUT` with `IsDone = false`) → empty (`DELETE`). Any other habit opens `EntryDialog` for that day: a new entry starts with an empty amount (not the target), an existing entry is edited with `PUT .../entries/{entryId}` and can be deleted. After a change the page reloads the entries
   - Summary row (`MonthGrid.Summarize`; the result comes from `HabitWeek.Evaluate` in `Contracts`, which the API uses for the week streaks):
     - Binary: "N/7", N = done days. Each day is done, not done, or open (no entry). With a goal, the color is shown as soon as the open days cannot change it, also in the current week: "at least" is green when done ≥ goal and red when done + open < goal; "at most" is red when done > goal and green when done + open ≤ goal. Otherwise the current week is neutral and a finished week with open days shows "N missing", neutral. Without a goal: "N/7" without color, or "N missing" for a finished week with open days
     - Quantified, finished week: the average per day when all 7 days have a value, green or red against the target (exact average; the text is rounded to whole numbers from 100 up, else one decimal). With missing values: "N missing", neutral
@@ -81,11 +81,12 @@ In `Web/Features/Habits/`. All API calls go through `HabitsClient`. "Today" is a
 - `/habits` (`HabitsPage`): loads `GET /api/habits` and `GET /api/habits/stats` in parallel and shows one list with a row per habit in the habit order, inactive habits last. On wide screens the list has a header row (Today, Habit, Week streak, 7 days, 30 days) and the stats are columns; on phones the stats are a row below the name, each with its label
   - A checkbox per habit for "done today" (`CompletedToday`). Checking a Binary habit without labels logs an entry for today at once; if today is marked not done, it changes that entry to done (a habit with labels opens the dialog for the entry, set to Done). A not-done day shows "Today: Not done". Checking a Quantified habit or a habit with labels opens the entry dialog with today's date fixed and the amount filled in with the target. Unchecking deletes today's entry (its id comes from `TodayEntry` in the stats). Inactive habits have the checkbox disabled
   - A row shows the name (a link to the details page), the goal and the description, today's amount, labels and notes, and the stats: `CurrentWeekStreak` with `LongestWeekStreak` below it ("–" for a habit without a goal), and `GoalRateLast7Days` and `GoalRateLast30Days`. A caption below the list explains the stats
-  - A menu per habit: Log entry (any date up to today), Details and history, Edit, Delete
+  - A menu per habit: Log entry (any date up to today), Details and history, Edit, Delete. For the habit linked to workouts: Log workout and Workouts instead of Log entry
+  - The habit linked to workouts (`LinkedToWorkouts`) has a "Workouts" badge. Its check box opens `WorkoutDialog` for today and is disabled once today has a workout
   - "Show inactive" switch (`includeInactive=true`), "Reorder", and buttons for the month view (hidden on phones; it is in the drawer) and "New habit"
-  - Reorder: the menu of each row is replaced by ↑ and ↓ buttons (the button says "Done" to leave). A habit moves only among the active or among the inactive habits. Each move sends all ids of the list to `PUT /api/habits/order`
-- `/habits/{id}` (`HabitDetailsPage`): a back link to Habits, the name and description, buttons for Edit, Delete and Log entry; the type, goal, status and creation date; stat tiles (week streak, best week streak and weeks on track "8 of 12" only for a habit with a goal; days done or days with a value; goal met in the last 7 and 30 days) with a caption that explains them; the entry history (newest first, with a Labels column for habits with labels) with optional From and To dates; buttons for Log entry, Edit and Delete. Each entry can be deleted after a confirmation. Entries are edited in the month view; the page says so. A habit that does not exist shows "This habit does not exist."
-- `HabitDialog`: create or edit. Name (2 to 25), description (up to 50), tracking type (only when creating; shown read-only when editing), for Quantified a daily goal (At least / At most, target value, unit up to 10), for Binary a weekly goal (At least / At most, 1 to 7 days, optional) and "Record labels", and Active (only when editing). It always sends all goal fields, because `PUT` replaces them
+  - Reorder: the menu of each row is replaced by ↑ and ↓ buttons (the button says "Done" to leave). A habit moves only among the active or among the inactive habits; the habit linked to workouts does not move and no habit moves above it. Each move sends all ids of the list to `PUT /api/habits/order`
+- `/habits/{id}` (`HabitDetailsPage`): a back link to Habits, the name and description, buttons for Edit, Delete and Log entry; the type, goal, status and creation date; stat tiles (week streak, best week streak and weeks on track "8 of 12" only for a habit with a goal; days done or days with a value; goal met in the last 7 and 30 days) with a caption that explains them; the entry history (newest first, with a Labels column for habits with labels) with optional From and To dates; buttons for Log entry, Edit and Delete. Each entry can be deleted after a confirmation. Entries are edited in the month view; the page says so. For the habit linked to workouts: a Log workout button, the type "Filled in from the workouts", only the days with a workout in the history (a Workouts column with the type names, no delete buttons), and a caption that points to the Workouts page. A habit that does not exist shows "This habit does not exist."
+- `HabitDialog`: create or edit. Name (2 to 25), description (up to 50), tracking type (only when creating; shown read-only when editing), for Quantified a daily goal (At least / At most, target value, unit up to 10), for Binary a weekly goal (At least / At most, 1 to 7 days, optional), "Filled in from workouts" (only when creating; it hides "Record labels"; a second linked habit shows the `409` message) and "Record labels", and Active (only when editing). It always sends all goal fields, because `PUT` replaces them
 - `EntryDialog`: logs an entry, or edits one when `Entry` is set (then the date is fixed and there is a Delete button). Date (up to today), Done / Not done (only for Binary, a `MudToggleGroup`; `MarkAsDone` opens a not-done entry as done), amount (only for Quantified), labels (only for habits with labels when Done, with `LabelsInput`), notes (up to 500). A duplicate date (`409`) shows "There is already an entry for {date}. A habit has at most one entry per day.", with the date in the app's display format
 - `LabelsInput`: selected labels as chips (click × to remove), a text field to add a new one (Enter or +), and the labels used before (`GET .../labels`) as chips to add with one click. At most 10 labels of up to 30 characters. The entry dialog has a disabled hidden submit button, so Enter in the label field does not submit the form
 - Deleting a habit asks for confirmation and suggests setting it inactive instead, to keep the history
@@ -106,12 +107,24 @@ In `Web/Features/Todos/`. All API calls go through `TodosClient`. "Today" is the
 
 ---
 
+### Workouts pages
+
+In `Web/Features/Workouts/`. All API calls go through `WorkoutsClient`. In the sidebar under "Training".
+
+- `/workouts` (`WorkoutsPage`): buttons for Workout types and Log workout. A period (`DateRangeSelect`, default This month) and a workout type filter (all types, inactive included). Loads `GET /api/workouts/stats` and `GET /api/workouts` with the same filter in parallel
+  - Four tiles: workouts, days with a workout, per week (workouts divided by the weeks from the start of the period, or the first workout for All dates, to its end or today, whichever is earlier; at least one week), total time (only workouts with a duration)
+  - Three cards with bars relative to the largest count: by kind (all three), by workout type (with the total time), by muscle group (all twelve; zeros greyed). A caption says that a workout counts for every muscle group of its type, as the type is now
+  - The log: date, type with its kind badge and muscle groups, duration, notes; a menu with Edit and Delete (after a confirmation). On phones duration and notes move under the type
+- `/workouts/types` (`WorkoutTypesPage`): the types with kind, muscle groups and the number of workouts; "Show inactive"; a menu with Edit and Delete. Delete of a type with workouts shows a message that suggests setting it inactive (the API returns `409` as well). On phones kind and muscle groups move under the name
+- `WorkoutDialog`: logs a workout (on `Date`, default today) or edits one. Date (up to today), workout type (active types, plus the type of the edited workout), "New type" (opens `WorkoutTypeDialog` and selects the new type), duration in minutes (optional, 1 to 1440), notes (optional, up to 500). With one type it is preselected
+- `WorkoutTypeDialog`: name (2 to 40), kind, muscle groups as check boxes, Active (only when editing)
+
 ## Habits (`/api/habits`)
 
 General-purpose habit tracking. Supports binary (did/didn't) and quantified (how much) habits. No reminders stored in DB — overdue habits surfaced in UI.
 
 **Entities:**
-- `Habit` — `Id (private set)`, `Name`, `Description?`, `TrackingType`, `TargetValue?`, `TargetUnit?`, `IsActive`, `CreatedAt`, `GoalDirection`, `WeeklyGoalDays?`, `UsesLabels`, `SortOrder` (position in lists, 0 first; a new habit gets the highest + 1; lists are sorted by `SortOrder`, then by name)
+- `Habit` — `Id (private set)`, `Name`, `Description?`, `TrackingType`, `TargetValue?`, `TargetUnit?`, `IsActive`, `CreatedAt`, `GoalDirection`, `WeeklyGoalDays?`, `UsesLabels`, `LinkedToWorkouts` (see [The habit linked to workouts](#the-habit-linked-to-workouts)), `SortOrder` (position in lists, 0 first; a new habit gets the highest + 1; lists are sorted by `SortOrder`, then by name)
 - `HabitEntry` — `Id (private set)`, `HabitId`, `CompletedAt (DateOnly)`, `ActualValue?`, `Notes?`, `Labels` (`List<string>`, PostgreSQL `text[]`, empty when not used), `IsDone` (bool, default `true`; `false` records that a Binary habit was not done that day)
 - `GoalDirection` enum (`Contracts`) — `AtLeast`, `AtMost`. In JSON a number (`0`, `1`); in the database a string
 
@@ -142,11 +155,21 @@ General-purpose habit tracking. Supports binary (did/didn't) and quantified (how
 | POST | `/api/habits/{id}/entries` | Yes | Log a completion for a date. `404` if the habit does not exist; `409` with `{ message }` (date as `yyyy-MM-dd`) if the date already has an entry |
 | PUT | `/api/habits/{id}/entries/{entryId}` | Yes | Change an entry's `ActualValue`, `Notes`, `Labels` and `IsDone` (`UpdateEntryRequest`; all fields are replaced, `IsDone` defaults to `true`); the date cannot be changed. `404` if the habit or the entry does not exist |
 | DELETE | `/api/habits/{id}/entries/{entryId}` | Yes | Remove a log entry |
-| GET | `/api/habits/{id}/entries` | Yes | List entries (`?from=&to=` date filters) |
-| GET | `/api/habits/entries?from=&to=` | Yes | Entries of all habits in the range, both dates included, sorted by date and habit. Both dates required, at most 366 days apart, `400` otherwise. For the month view |
+| GET | `/api/habits/{id}/entries` | Yes | List entries (`?from=&to=` date filters, `?today=` for the habit linked to workouts) |
+| GET | `/api/habits/entries?from=&to=` | Yes | Entries of all habits in the range, both dates included, sorted by date and habit. Both dates required, at most 366 days apart, `400` otherwise. `?today=` as above. For the month view |
 | GET | `/api/habits/{id}/labels` | Yes | Labels used in the habit's entries, most used first, then by name. `404` if the habit does not exist |
 | GET | `/api/habits/stats` | Yes | Stats for all active habits in one call (`?includeInactive=true` for all, `?today=YYYY-MM-DD`), sorted like `/api/habits` |
 | GET | `/api/habits/{id}/stats` | Yes | Stats: week streaks, weeks on track, goal rates, total (`?today=YYYY-MM-DD` sets the reference date) |
+
+**The habit linked to workouts:**
+
+Decided 2026-12-22, owner's request: training is tracked as workouts, and one habit shows them in the habit lists.
+
+- `CreateHabitRequest.LinkedToWorkouts` (default `false`), returned in `HabitResponse`. Only a Binary habit can be linked (for a Quantified habit the flag is ignored), and only one habit: a second one returns `409`. It is set only on create; `UpdateHabitRequest` has no such field
+- A linked habit has no labels (`UsesLabels` is always `false`) and is always first in every list (`ORDER BY LinkedToWorkouts DESC, SortOrder, Name`), whatever `SortOrder` says
+- It has no stored entries. `POST`, `PUT` and `DELETE` on its entries return `409` ("This habit is filled in from the workouts. Log a workout instead.")
+- The entry endpoints compute its entries: a done entry for each date with at least one workout, with the type names as `Labels`, and a not-done entry for each past day without a workout, from the day the habit was created (or the first workout, if earlier) to the day before `today` (the `today` query parameter, else the server's UTC date). Today is open until it has a workout. These entries have `Id` 0
+- The stats use the same computed entries, so streaks and rates count rest days as not done
 
 **Statistics (computed on the fly):**
 
@@ -171,6 +194,7 @@ A habit starts on the day it was created, or on its first entry if that is earli
 - `AddHabitGoalsAndLabels` (2026-12-22) — `Habits.GoalDirection` (existing rows `AtLeast`), `Habits.WeeklyGoalDays`, `Habits.UsesLabels`, `HabitEntries.Labels` (existing rows `{}`)
 - `AddHabitEntryIsDone` (2026-12-22) — `HabitEntries.IsDone` (boolean, default `true`, so existing entries are done). The configuration uses `HasDefaultValue(true).ValueGeneratedNever()`, so EF always sends the value and `false` is stored
 - `AddHabitSortOrder` (2026-12-22) — `Habits.SortOrder` (integer, existing rows 0, so they stay sorted by name)
+- `AddWorkouts` (2026-12-22) — `Habits.LinkedToWorkouts` (boolean, default `false`), and the workout tables (see [Workouts](#workouts-apiworkouts))
 
 ---
 
@@ -210,23 +234,59 @@ All endpoints with an id return `404` when the to-do does not exist. `TodoRespon
 
 ---
 
-## Data (`/api/data`)
+## Workouts (`/api/workouts`)
 
-Export and import of all habit data and to-dos as a JSON file, for backups and for moving data. No tables of its own: `DataService` (`Infrastructure/Features/Data/`) reads and writes habits, entries and to-dos.
+A log of workouts by type, with statistics. Decided 2026-12-22. No sets, repetitions or weights: a workout is a date and a type ("Gym push power"), with an optional duration and notes.
+
+**Entities** (`Application/Features/Workouts/`):
+- `WorkoutType` — `Id (private set)`, `Name` (max 40, unique ignoring case), `Kind` (`WorkoutKind`), `MuscleGroups` (`List<MuscleGroup>`, PostgreSQL `text[]` of the names, distinct and in enum order), `IsActive`, `CreatedAt`
+- `Workout` — `Id (private set)`, `Date` (`DateOnly`, the user's local date), `WorkoutTypeId`, `DurationMinutes?` (1 to 1440), `Notes?` (max 500), `CreatedAt`. Several workouts per day are allowed. Index on `Date`
+- `WorkoutKind` enum (`Contracts`) — `Strength`, `Cardio`, `Mobility`. `MuscleGroup` enum (`Contracts`) — `Chest`, `Shoulders`, `Biceps`, `Triceps`, `Forearms`, `UpperBack`, `LowerBack`, `Core`, `Glutes`, `Quadriceps`, `Hamstrings`, `Calves` (a fixed list). Numbers in JSON, strings in the database
+- The foreign key from `Workout` to `WorkoutType` is `Restrict`: a type with workouts cannot be deleted (`409`); set it inactive instead. Inactive types are not offered for new workouts; their workouts stay in the log and the statistics
 
 **Endpoints:**
 | Method | Route | Auth | Description |
 |---|---|---|---|
-| GET | `/api/data/export` | Yes | All habits (sorted like `/api/habits`), each with its entries from `from` to `to` (both included, each optional; `400` when `from` is after `to`), and all to-dos, archived ones included (the dates do not apply to them). Returned as a file download (`Content-Disposition: attachment`), indented JSON, named `everything-export-all.json` or `everything-export-{from}_{to}.json` |
+| GET | `/api/workouts/types` | Yes | Active types by name (`?includeInactive=true` for all). `WorkoutTypeResponse(Id, Name, Kind, MuscleGroups, IsActive, CreatedAt, WorkoutCount)` |
+| GET | `/api/workouts/types/{id}` | Yes | Single type |
+| POST | `/api/workouts/types` | Yes | `CreateWorkoutTypeRequest(Name, Kind, MuscleGroups?)`. `201`; `409` when the name exists |
+| PUT | `/api/workouts/types/{id}` | Yes | `UpdateWorkoutTypeRequest(Name, Kind, MuscleGroups, IsActive)`; all fields are replaced. `409` when the name exists |
+| DELETE | `/api/workouts/types/{id}` | Yes | `204`; `409` when the type has workouts |
+| GET | `/api/workouts` | Yes | Workouts, newest first (date, then creation time), `?from=&to=&typeId=` all optional; `400` when `from` is after `to`. `WorkoutResponse(Id, Date, WorkoutTypeId, WorkoutTypeName, Kind, MuscleGroups, DurationMinutes?, Notes?, CreatedAt)` |
+| GET | `/api/workouts/{id}` | Yes | Single workout |
+| POST | `/api/workouts` | Yes | `LogWorkoutRequest(Date, WorkoutTypeId, DurationMinutes?, Notes?)`. `201`; `400` when the type does not exist. Notes are trimmed, empty notes are stored as null |
+| PUT | `/api/workouts/{id}` | Yes | `UpdateWorkoutRequest`, the same fields; all are replaced |
+| DELETE | `/api/workouts/{id}` | Yes | `204` |
+| GET | `/api/workouts/stats` | Yes | `?from=&to=&typeId=` as for the list. `WorkoutStatsResponse(Workouts, DaysWithWorkout, TotalMinutes, FirstDate?, ByType, ByKind, ByMuscleGroup)` |
+
+All endpoints with an id return `404` when it does not exist.
+
+**Statistics:** `ByType` (`WorkoutTypeCount(WorkoutTypeId, Name, Kind, Workouts, Minutes)`, most workouts first) has only types with workouts in the period. `ByKind` and `ByMuscleGroup` have every value, also with 0, in enum order. A workout counts once for each muscle group of its type, by the type's muscle groups as they are now. `FirstDate` is the first workout in the filter.
+
+**Migrations applied:**
+- `AddWorkouts` (2026-12-22) — `WorkoutTypes` and `Workouts` tables, `Habits.LinkedToWorkouts`
+
+---
+
+## Data (`/api/data`)
+
+Export and import of all habit data, workouts and to-dos as a JSON file, for backups and for moving data. No tables of its own: `DataService` (`Infrastructure/Features/Data/`) reads and writes habits, entries, workout types, workouts and to-dos.
+
+**Endpoints:**
+| Method | Route | Auth | Description |
+|---|---|---|---|
+| GET | `/api/data/export` | Yes | All habits (sorted like `/api/habits`), each with its entries from `from` to `to` (both included, each optional; `400` when `from` is after `to`), all workout types, the workouts from `from` to `to`, and all to-dos, archived ones included (the dates do not apply to them). Returned as a file download (`Content-Disposition: attachment`), indented JSON, named `everything-export-all.json` or `everything-export-{from}_{to}.json` |
 | POST | `/api/data/import` | Yes | `ImportRequest`, at most 20 MB. Returns `ImportResult`. `400` with validation errors when the file breaks a field limit or has another `FormatVersion` |
 
 **DTOs** (`Contracts/Features/Data/DataDtos.cs`):
-- `DataExport(FormatVersion, ExportedAt, From?, To?, Habits, Todos?)` — the file. `FormatVersion` is 1 (`DataExport.CurrentFormatVersion`); raise it when older files can no longer be read. `Todos` was added on 2026-12-22 without raising the version: it is optional, so files exported before still import. No database ids: habits are matched by name, to-dos by title and creation time
-- `ExportHabit(Name, Description?, TrackingType, TargetValue?, TargetUnit?, IsActive, CreatedAt, GoalDirection, WeeklyGoalDays?, UsesLabels, Entries)` — `TrackingType` and `GoalDirection` are written as text (`"Binary"`, `"AtMost"`) with a `JsonStringEnumConverter` on the property, unlike the rest of the API, so the file is readable and does not depend on the order of the enum values. The same field limits as `CreateHabitRequest`
+- `DataExport(FormatVersion, ExportedAt, From?, To?, Habits, Todos?, WorkoutTypes?, Workouts?)` — the file. `WorkoutTypes` and `Workouts` were added on 2026-12-22, optional like `Todos`. `FormatVersion` is 1 (`DataExport.CurrentFormatVersion`); raise it when older files can no longer be read. `Todos` was added on 2026-12-22 without raising the version: it is optional, so files exported before still import. No database ids: habits are matched by name, to-dos by title and creation time
+- `ExportHabit(Name, Description?, TrackingType, TargetValue?, TargetUnit?, IsActive, CreatedAt, GoalDirection, WeeklyGoalDays?, UsesLabels, Entries, LinkedToWorkouts = false)` — the linked habit is exported without entries. `TrackingType` and `GoalDirection` are written as text (`"Binary"`, `"AtMost"`) with a `JsonStringEnumConverter` on the property, unlike the rest of the API, so the file is readable and does not depend on the order of the enum values. The same field limits as `CreateHabitRequest`
 - `ExportEntry(Date, ActualValue?, Notes?, Labels?, IsDone)` — the same limits as `LogEntryRequest`; `Labels` is left out when empty
 - `ExportTodo(Title, Notes?, Priority, DueDate?, IsCompleted, CompletedAt?, ArchivedAt?, CreatedAt)` — `Priority` as text (`"High"`); the same limits as `CreateTodoRequest`
-- `ImportRequest(Data, From?, To?, ReplaceExisting)` — only entries of the file from `From` to `To` are imported; to-dos are always all imported
-- `ImportResult(HabitsCreated, EntriesCreated, EntriesReplaced, EntriesSkipped, HabitsWithOtherType, TodosCreated, TodosReplaced, TodosSkipped)`
+- `ExportWorkoutType(Name, Kind, MuscleGroups, IsActive, CreatedAt)` — `Kind` and the muscle groups as text (`"Strength"`, `"UpperBack"`)
+- `ExportWorkout(Date, WorkoutType, DurationMinutes?, Notes?, CreatedAt)` — `WorkoutType` is the type's name
+- `ImportRequest(Data, From?, To?, ReplaceExisting)` — only entries and workouts of the file from `From` to `To` are imported; to-dos and workout types are always all imported
+- `ImportResult(HabitsCreated, EntriesCreated, EntriesReplaced, EntriesSkipped, HabitsWithOtherType, TodosCreated, TodosReplaced, TodosSkipped, WorkoutTypesCreated, WorkoutsCreated, WorkoutsReplaced, WorkoutsSkipped)`
 
 **Import rules:**
 - One transaction: everything is imported, or nothing
@@ -234,4 +294,7 @@ Export and import of all habit data and to-dos as a JSON file, for backups and f
 - An existing habit with another tracking type is not changed; its name is returned in `HabitsWithOtherType` and its entries are skipped
 - An entry on a date that already has one: replaced when `ReplaceExisting`, otherwise skipped and counted in `EntriesSkipped`. Two entries of one habit on the same date in the file: the last one is used
 - A to-do with the same title and `CreatedAt` as an existing one is the same to-do: replaced when `ReplaceExisting`, otherwise skipped. Others are created with all their fields, including the completed and archived state. `CompletedAt` is stored only when `IsCompleted` (the creation time if the file has none). An imported to-do archived more than 7 days ago is deleted the next time a list is read
+- A habit linked to workouts is created linked only when no linked habit exists yet; entries in the file for a linked habit are skipped
+- A workout type is matched by name, ignoring case; a missing type is created (unknown muscle group names are ignored). An existing type keeps its settings
+- A workout with the same type, date and `CreatedAt` as an existing one is the same workout: replaced when `ReplaceExisting`, otherwise skipped. A workout whose type is neither in the app nor in the file is skipped
 - The same rules as logging an entry: a Quantified entry is always done; labels only for habits with `UsesLabels` and only when done, trimmed and without duplicates. In addition, a value is imported only for Quantified habits (`POST .../entries` stores a value sent for a Binary habit)
