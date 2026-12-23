@@ -1,0 +1,124 @@
+@using System.ComponentModel.DataAnnotations
+@inject BodyClient Body
+
+@* Creates a measure when Measure is null, otherwise edits it. Closes with the saved BodyMeasureResponse. *@
+<MudDialog>
+	<DialogContent>
+		<EditForm id="body-measure-form" Model="_model" OnValidSubmit="SaveAsync">
+			<DataAnnotationsValidator />
+
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Name" For="@(() => _model.Name)" Label="Name"
+				HelperText="2 to 30 characters, for example Weight, Waist or Left biceps" AutoFocus="true" Class="mb-3" />
+
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Unit" For="@(() => _model.Unit)" Label="Unit"
+				HelperText="For example kg, cm or %" Class="mb-3" />
+
+			<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="BodyGoal" @bind-Value="_model.Goal" Label="Goal" Class="mb-3"
+				HelperText="Decides whether a change is shown green or red">
+				@foreach (var goal in Enum.GetValues<BodyGoal>())
+				{
+					<MudSelectItem Value="goal">@BodyText.Goal(goal)</MudSelectItem>
+				}
+			</MudSelect>
+
+			@if (_model.Goal != BodyGoal.None)
+			{
+				<MudNumericField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.TargetValue" For="@(() => _model.TargetValue)"
+					Label="@(string.IsNullOrWhiteSpace(_model.Unit) ? "Target" : $"Target ({_model.Unit.Trim()})")"
+					HelperText="Optional. Shown as a dashed line in the charts, with the distance still to go" Min="0m" Format="0.##"
+					HideSpinButtons="true" Class="mb-3" />
+			}
+
+			@if (Measure is not null)
+			{
+				<MudSwitch T="bool" @bind-Value="_model.IsActive" Label="Active" Color="Color.Primary" />
+				<MudText Typo="Typo.caption" Class="d-block mb-3">Inactive measures are not shown on the Body log page and cannot be logged. Their measurements are kept.</MudText>
+			}
+
+			@if (_error is not null)
+			{
+				<MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+			}
+		</EditForm>
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="Cancel">Cancel</MudButton>
+		<MudButton ButtonType="ButtonType.Submit" form="body-measure-form" Variant="Variant.Filled" Color="Color.Primary"
+			Disabled="_busy">Save</MudButton>
+	</DialogActions>
+</MudDialog>
+
+@code {
+	[CascadingParameter]
+	private IMudDialogInstance MudDialog { get; set; } = null!;
+
+	[Parameter]
+	public BodyMeasureResponse? Measure { get; set; }
+
+	private MeasureForm _model = new();
+	private string? _error;
+	private bool _busy;
+
+	protected override void OnInitialized()
+	{
+		if (Measure is not null)
+		{
+			_model = new MeasureForm
+			{
+				Name = Measure.Name,
+				Unit = Measure.Unit,
+				Goal = Measure.Goal,
+				TargetValue = Measure.TargetValue,
+				IsActive = Measure.IsActive
+			};
+		}
+	}
+
+	private void Cancel() => MudDialog.Cancel();
+
+	private async Task SaveAsync()
+	{
+		_busy = true;
+		_error = null;
+		var name = _model.Name.Trim();
+		var unit = _model.Unit.Trim();
+		var target = _model.Goal == BodyGoal.None ? null : _model.TargetValue;
+
+		try
+		{
+			var saved = Measure is null
+				? await Body.CreateMeasureAsync(new CreateBodyMeasureRequest(name, unit, _model.Goal, target))
+				: await Body.UpdateMeasureAsync(Measure.Id, new UpdateBodyMeasureRequest(name, unit, _model.Goal, target, _model.IsActive));
+
+			MudDialog.Close(DialogResult.Ok(saved));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	// The rules repeat the ones on CreateBodyMeasureRequest and UpdateBodyMeasureRequest in Contracts.
+	private class MeasureForm
+	{
+		[Required]
+		[MinLength(2, ErrorMessage = "Name must be at least 2 characters.")]
+		[MaxLength(30, ErrorMessage = "Name cannot exceed 30 characters.")]
+		public string Name { get; set; } = string.Empty;
+
+		[Required(ErrorMessage = "Enter a unit, for example kg or cm.")]
+		[MaxLength(10, ErrorMessage = "Unit cannot exceed 10 characters.")]
+		public string Unit { get; set; } = string.Empty;
+
+		public BodyGoal Goal { get; set; } = BodyGoal.None;
+
+		[Range(0.01, 99999.99, ErrorMessage = "Target must be between 0.01 and 99,999.99.")]
+		public decimal? TargetValue { get; set; }
+
+		public bool IsActive { get; set; } = true;
+	}
+}

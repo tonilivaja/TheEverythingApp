@@ -1,0 +1,108 @@
+@using System.ComponentModel.DataAnnotations
+@inject BodyClient Body
+
+@* Changes or deletes one measurement. Closes with Ok when something was saved or deleted. *@
+<MudDialog>
+	<DialogContent>
+		<EditForm id="measurement-form" Model="_model" OnValidSubmit="SaveAsync">
+			<DataAnnotationsValidator />
+
+			<MudDatePicker Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Date="_model.Date" For="@(() => _model.Date)" Label="Date"
+				MaxDate="DateTime.Today" Editable="false" Class="mb-3" />
+
+			<MudNumericField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Value" For="@(() => _model.Value)"
+				Label="@($"{Measure.Name} ({Measure.Unit})")" Min="0m" Format="0.##" HideSpinButtons="true" Immediate="true" AutoFocus="true" Class="mb-3" />
+
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Notes" For="@(() => _model.Notes)" Label="Notes"
+				HelperText="Optional, up to 200 characters" Class="mb-3" />
+
+			@if (_error is not null)
+			{
+				<MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+			}
+		</EditForm>
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="DeleteAsync" Color="Color.Error" Disabled="_busy" Class="mr-auto">Delete</MudButton>
+		<MudButton OnClick="Cancel">Cancel</MudButton>
+		<MudButton ButtonType="ButtonType.Submit" form="measurement-form" Variant="Variant.Filled" Color="Color.Primary"
+			Disabled="_busy">Save</MudButton>
+	</DialogActions>
+</MudDialog>
+
+@code {
+	[CascadingParameter]
+	private IMudDialogInstance MudDialog { get; set; } = null!;
+
+	[Parameter, EditorRequired]
+	public BodyMeasureResponse Measure { get; set; } = null!;
+
+	[Parameter, EditorRequired]
+	public BodyMeasurementResponse Measurement { get; set; } = null!;
+
+	private readonly MeasurementForm _model = new();
+	private string? _error;
+	private bool _busy;
+
+	protected override void OnInitialized()
+	{
+		_model.Date = Measurement.Date.ToDateTime(TimeOnly.MinValue);
+		_model.Value = Measurement.Value;
+		_model.Notes = Measurement.Notes;
+	}
+
+	private void Cancel() => MudDialog.Cancel();
+
+	private async Task SaveAsync()
+	{
+		_busy = true;
+		_error = null;
+		try
+		{
+			var notes = string.IsNullOrWhiteSpace(_model.Notes) ? null : _model.Notes.Trim();
+			await Body.UpdateAsync(Measurement.Id, new UpdateMeasurementRequest(DateOnly.FromDateTime(_model.Date!.Value), _model.Value!.Value, notes));
+			MudDialog.Close(DialogResult.Ok(true));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	private async Task DeleteAsync()
+	{
+		_busy = true;
+		_error = null;
+		try
+		{
+			await Body.DeleteAsync(Measurement.Id);
+			MudDialog.Close(DialogResult.Ok(true));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	// The rules repeat the ones on UpdateMeasurementRequest in Contracts.
+	private class MeasurementForm
+	{
+		[Required(ErrorMessage = "Choose a date.")]
+		public DateTime? Date { get; set; }
+
+		[Required(ErrorMessage = "Enter a value.")]
+		[Range(0.01, 99999.99, ErrorMessage = "A value must be between 0.01 and 99,999.99.")]
+		public decimal? Value { get; set; }
+
+		[MaxLength(200, ErrorMessage = "Notes cannot exceed 200 characters.")]
+		public string? Notes { get; set; }
+	}
+}

@@ -1082,6 +1082,148 @@ a.kpi-link:hover {
 	font-weight: 600;
 }
 
+/* Body log (Features/Body): one card per measure, a small chart in each. */
+.body-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 16px;
+}
+
+.body-card {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 16px 18px;
+	border: 1px solid var(--mud-palette-lines-default);
+	border-radius: 8px;
+	background: var(--mud-palette-surface);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+	color: inherit;
+	text-decoration: none;
+	transition: border-color 0.15s;
+}
+
+.body-card:hover {
+	border-color: var(--mud-palette-text-secondary);
+}
+
+.body-card-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.body-card-name {
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.body-card-ago {
+	font-size: 0.75rem;
+	color: var(--mud-palette-text-secondary);
+	white-space: nowrap;
+}
+
+.body-card-ago.stale {
+	color: var(--mud-palette-warning);
+	font-weight: 600;
+}
+
+.body-card-value {
+	font-size: 1.75rem;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1.2;
+}
+
+.body-card-value .kpi-of {
+	margin-left: 4px;
+}
+
+.body-card-value.none {
+	color: var(--mud-palette-text-disabled);
+}
+
+.body-card-line {
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.body-card-muted {
+	font-size: 0.75rem;
+	font-weight: 400;
+	color: var(--mud-palette-text-secondary);
+}
+
+/* A change in the direction of the measure's goal, or against it (BodyText.ChangeClass). */
+.body-card .good,
+.body-table td.good {
+	color: var(--mud-palette-success);
+}
+
+.body-card .bad,
+.body-table td.bad {
+	color: var(--mud-palette-error);
+}
+
+.body-card-target {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-top: 2px;
+}
+
+.body-progress {
+	height: 6px;
+	border-radius: 3px;
+	background: var(--mud-palette-background-gray);
+	overflow: hidden;
+}
+
+.body-progress > div {
+	height: 100%;
+	border-radius: 3px;
+	background: var(--mud-palette-text-secondary);
+}
+
+.body-progress > div.good {
+	background: var(--mud-palette-success);
+}
+
+/* The body chart uses the habit chart classes; the compact one has no labels. */
+.body-chart.compact .chart-plot {
+	height: 56px;
+	margin: 4px 0;
+}
+
+.body-chart.compact .chart-dot {
+	stroke-width: 5;
+}
+
+.body-chart-empty {
+	padding: 24px 0;
+	text-align: center;
+	font-size: 0.8125rem;
+	color: var(--mud-palette-text-secondary);
+}
+
+.body-chart-empty.compact {
+	padding: 18px 0;
+}
+
+.chart-x span.first {
+	transform: none;
+}
+
+.chart-x span.last {
+	transform: translateX(-100%);
+}
+
+.body-table td.text-right {
+	white-space: nowrap;
+}
+
 /* Settings: one card per section, the description on the left and the controls on the right (stacked on phones). */
 .settings-section {
 	display: grid;

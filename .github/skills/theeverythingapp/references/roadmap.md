@@ -8,9 +8,10 @@
 4. **Before go-live** ✅ — done 2026-12-22: 60-day session, password change, JSON export and import by period, week streaks and goal rates, filling in the week on the dashboard, habit order, a dot for entries with notes (see [features.md](./features.md))
 5. **To-do** ✅ — done 2026-12-22: to-dos with priorities, deadlines chosen as a period, archive with automatic deletion after 7 days, reminders on the dashboard, in the export and import (see [features.md](./features.md#to-dos-apitodos))
 6. **Workouts** ✅ — done 2026-12-22: workout types with kind and muscle groups, a workout log with statistics by period and type, a habit filled in from the workouts, in the export and import (see [features.md](./features.md#workouts-apiworkouts))
-7. **Deployment to Azure** — next; see [Deployment to Azure](#deployment-to-azure) below
-8. **Tests** — unit + integration test projects (tests/ folder, empty)
-9. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
+7. **Body log** ✅ — done 2026-12-23: measures defined by the user (name, unit, goal direction, target), measurements on any date, an overview with cards, a page per measure with statistics, chart and history, in the export and import (see [features.md](./features.md#body-log-apibody))
+8. **Deployment to Azure** — next; see [Deployment to Azure](#deployment-to-azure) below
+9. **Tests** — unit + integration test projects (tests/ folder, empty)
+10. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
 
 ## Frontend (Blazor)
 
@@ -118,7 +119,7 @@ Agreed with the owner on 2026-12-22. The hosting decisions are in [Frontend (Bla
 
 Recorded 2026-12-22; the owner chose to do them after the items above.
 
-- **New feature domains** from the list below. Body Log is the smallest and fits the calorie and steps habits. Supplements overlaps with a Binary habit with labels (the owner tracks supplements that way); decide whether it is still needed and how it would differ
+- **New feature domains** from the list below (Body Log is done). Supplements overlaps with a Binary habit with labels (the owner tracks supplements that way); decide whether it is still needed and how it would differ
 - Done 2026-12-23: charts on the habit details page, and notes on done or not done days (press and hold a cell, or Edit in the history); see [features.md](./features.md#habits-pages)
 
 ## Planned Feature Domains
@@ -160,17 +161,7 @@ Annual goals set at the start of the year, progress tracked on the 1st of each m
 ---
 
 ### Body Log
-Track body measurements over time. Fully flexible — user defines which metrics to track and their units.
-
-**Data model sketch:**
-- `BodyMetric` — Name (e.g. "Weight", "Waist"), Unit (e.g. "kg", "cm"), IsActive
-- `BodyEntry` — BodyMetricId, MeasuredAt (DateOnly), Value (decimal)
-
-**Key behaviors:**
-- Define any metric with any unit
-- Log measurements per metric — intended weekly (e.g. every Monday), not daily
-- One entry per metric per day (unique index — prevents accidental duplicates, doesn't enforce weekly schedule)
-- Stats: latest value, min/max/avg over a period, trend over time
+Done 2026-12-23, see [features.md](./features.md#body-log-apibody). Built as the sketch, with these changes: the entities are `BodyMeasure` and `BodyMeasurement`; a measure has a goal direction and an optional target; several measures are logged at once for one date; the overview shows the time since the last measurement instead of expecting a fixed schedule.
 
 ---
 
@@ -234,6 +225,7 @@ Track books — want to read, currently reading, finished.
 | Habit linked to workouts | At most one Binary habit, set on create, always first, not reorderable, no entries of its own: a day with a workout is done, a past day without one is not done | Owner's decision 2026-12-22, so the habit lists still show training |
 | Split weeks in the month view | Judged as the whole Monday to Sunday week, shown in both months | Owner's decision 2026-12-22. A goal scaled to the days shown (4 × 3/7) would be rounded arbitrarily and disagree with the week streaks |
 | Year view | One row per month; weeks on track for habits with a weekly goal, a week counting in the month of its Thursday; average per day for amounts | Owner's decision 2026-12-22 |
+| Body log | A separate feature (Body in the sidebar), not a habit type; measures created by the user, no fixed body parts; one measurement per measure and day; statistics from the measurements, not per day or week | Owner's decision 2026-12-23: measurements come every week or every few weeks, and there is no daily goal or streak |
 | Workouts page period | This year by default; other periods can be chosen | Owner's decision 2026-12-22 |
 | Charts | Drawn as SVG by `HabitCharts.razor`, not with `MudChart` | Decided 2026-12-23. The MudBlazor 9 chart API cannot color single points by the day's result or draw a dashed target line; the component is about 300 lines and needs no package |
 | Notes on ✓ and ✗ days | Press and hold (500 ms) or right-click a cell opens the entry dialog; a tap still changes the cell at once | Owner's request 2026-12-23. The time is measured between `pointerdown` and `click`, because iPhone Safari sends no `contextmenu` event |

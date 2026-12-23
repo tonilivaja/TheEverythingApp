@@ -47,6 +47,77 @@ namespace TheEverythingApp.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("TheEverythingApp.Application.Features.Body.BodyMeasure", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Goal")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal?>("TargetValue")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BodyMeasures");
+                });
+
+            modelBuilder.Entity("TheEverythingApp.Application.Features.Body.BodyMeasurement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BodyMeasureId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BodyMeasureId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("BodyMeasurements");
+                });
+
             modelBuilder.Entity("TheEverythingApp.Application.Features.Habits.Habit", b =>
                 {
                     b.Property<int>("Id")
@@ -256,6 +327,17 @@ namespace TheEverythingApp.Infrastructure.Migrations
                     b.ToTable("WorkoutTypes");
                 });
 
+            modelBuilder.Entity("TheEverythingApp.Application.Features.Body.BodyMeasurement", b =>
+                {
+                    b.HasOne("TheEverythingApp.Application.Features.Body.BodyMeasure", "BodyMeasure")
+                        .WithMany("Measurements")
+                        .HasForeignKey("BodyMeasureId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BodyMeasure");
+                });
+
             modelBuilder.Entity("TheEverythingApp.Application.Features.Habits.HabitEntry", b =>
                 {
                     b.HasOne("TheEverythingApp.Application.Features.Habits.Habit", "Habit")
@@ -276,6 +358,11 @@ namespace TheEverythingApp.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("WorkoutType");
+                });
+
+            modelBuilder.Entity("TheEverythingApp.Application.Features.Body.BodyMeasure", b =>
+                {
+                    b.Navigation("Measurements");
                 });
 
             modelBuilder.Entity("TheEverythingApp.Application.Features.Habits.Habit", b =>

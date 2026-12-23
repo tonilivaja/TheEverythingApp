@@ -3,7 +3,7 @@
 A personal assistant app for a single user. It currently tracks habits; more features are planned.
 
 - **Backend**: .NET 10 Web API with PostgreSQL, in `src/`
-- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration, the dashboard, the Habits pages, the Workouts pages, the To-do pages and Settings (password, export and import).
+- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration, the dashboard, the Habits pages, the Workouts pages, the Body log pages, the To-do pages and Settings (password, export and import).
 
 This file explains how to run and use the app on a local Windows machine. Project internals are documented in [AGENTS.md](AGENTS.md) and the skill it links to.
 
@@ -123,6 +123,16 @@ Open **Workouts** or **Workout types** in the sidebar, under Training.
 - **A type you no longer do**: edit it and turn off **Active**. It is then not offered for new workouts, and its workouts stay in the log and the statistics. A type with workouts cannot be deleted.
 - **Training in the habit lists**: create a Binary habit with **Filled in from workouts** turned on (only when creating, and only one habit). It is always first in the habit lists and on the dashboard, and cannot be moved. A day with a workout is done and shows the workout names in the month view; a past day without a workout counts as not done (a rest day). Today stays open until you log a workout. You cannot fill in its days by hand: checking its box, or tapping one of its cells, opens Log workout for that day. The weekly goal works as for other habits, for example at least 4 days per week.
 
+### Body log
+
+Open **Body log** or **Measures** in the sidebar, under Body. The body log is for measurements you take now and then, for example every week or every few weeks; there is no schedule and no streak.
+
+- **Measures** are what you measure. Create them on the Measures page with **New measure**: a name (2 to 30 characters, for example Weight, Waist or Left biceps), a unit (kg, cm, %), and optionally a goal: **Lower is better** or **Higher is better**, with a target value. The goal decides the colors: for "lower is better" a decrease is green and an increase red. A measure without a goal has no colors.
+- **Log measurements**: on the Body log page. Choose the date (up to today) and fill in the measures you measured; leave the others empty. Each field shows your last value. The notes are saved with every value you enter. Logging a measure again on the same date replaces its value.
+- **The Body log page** has a card per measure: the latest value, how long ago you measured it (amber after 30 days), the change since the measurement before, a small chart and the change over the chosen period (3 months, 12 months or all). With a target, the card says how far you still have to go, with a bar from your first measurement to the target.
+- **A measure's page** (tap its card): the lowest, highest and average value and the change in the period, the change since the first measurement, a chart (the dashed line is the target; each point is green or red by the change from the one before), and all measurements with the change from the one before. The pencil changes or deletes a measurement.
+- **A measure you no longer take**: edit it and turn off **Active**. It disappears from the Body log page and its measurements are kept. Deleting a measure deletes its measurements; the app asks first.
+
 ### To-do
 
 Open **To-do** in the sidebar.
@@ -141,12 +151,13 @@ Open **To-do** in the sidebar.
 Open **Settings** in the sidebar.
 
 - **Change your password**: enter the current password and the new one (at least 6 characters) twice. Devices that are already signed in stay signed in until their session ends.
-- **Export**: choose a period (all dates, this week, last week, this month, last month, this year, last year, or custom dates) and **Download**. The file is a JSON file with all your habits and their entries and your workouts in that period, and all your workout types and to-dos, including archived to-dos (the period does not apply to them). Keep it as a backup.
+- **Export**: choose a period (all dates, this week, last week, this month, last month, this year, last year, or custom dates) and **Download**. The file is a JSON file with all your habits and their entries and your workouts and body measurements in that period, and all your workout types, body measures and to-dos, including archived to-dos (the period does not apply to them). Keep it as a backup.
 - **Import**: **Choose file** and pick a file exported from this app. The page shows what is in it. Choose which period of the file to import, and whether an entry in the file replaces an entry you already have on the same date (otherwise your entry is kept). Then **Import**.
   - Habits are matched by name. A habit you do not have is created as it is in the file. A habit you have keeps its settings; only its entries are imported.
   - A habit in the file with the same name as one of yours but another tracking type (for example Binary and Quantified) is not imported. The page names it.
   - To-dos are all imported, whatever the period. A to-do with the same title and creation time as one you have is the same to-do: it is replaced when you chose to replace, otherwise kept. A to-do in the file that was archived more than 7 days ago is deleted after the import.
   - Workout types are matched by name; a type you do not have is created. Workouts in the period are imported; a workout with the same type, date and creation time as one you have is the same workout (replaced or kept, as for to-dos). The habit filled in from workouts is not imported when you already have one.
+  - Body measures are matched by name; a measure you do not have is created. Measurements in the period are imported; a measurement of the same measure on the same date as one you have is replaced or kept, as for entries.
   - The import is complete or nothing is imported. A file can be up to 20 MB.
 
 ### API browser

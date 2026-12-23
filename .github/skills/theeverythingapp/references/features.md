@@ -39,7 +39,7 @@ Single-user authentication. No refresh tokens: a session lasts 60 days (`Jwt:Exp
 - **Page header** (`Common/PageHeader.razor`): every page starts with it: an optional back link, the title, an optional subtitle, and the page's buttons on the right
 - **Theme** (`Layout/AppTheme.cs`, `wwwroot/css/app.css`, decided 2026-12-22): neutral grays (the Tailwind "zinc" scale), a near-black primary color (white in dark mode) for filled buttons and the logo, green and red only for status, blue for today. White page, light-gray sidebar, cards with a 1 px border and a faint shadow, 6 px corners, the device's system font at 14 px, buttons without capital letters. Light or dark follows the device setting (`MudThemeProvider` with `GetSystemDarkModeAsync` on first render and `ObserveSystemDarkModeChange`), including the loading screen
 - **Top bar** (only when signed in; the sign-in and register pages show the logo above their card): a button that shows or hides the sidebar, breadcrumbs for the current page ("Habits / Month view", set in `MainLayout.Breadcrumbs` from the address), and today's date (hidden on phones)
-- **Sidebar** (`MudDrawer`, only when signed in): the logo (`Layout/AppLogo.razor`) and "Everything" at the top; Dashboard under "Overview", Month view, Year view and Habits under "Habits", Workouts and Workout types under "Training", To-do and Archived under "Tasks", Settings under "Account"; at the bottom the user's initial and name with a sign-out button. `DrawerVariant.Responsive` with `DrawerClipMode.Never`: full window height next to the top bar on wide screens, an overlay on narrow screens
+- **Sidebar** (`MudDrawer`, only when signed in): the logo (`Layout/AppLogo.razor`) and "Everything" at the top; Dashboard under "Overview", Month view, Year view and Habits under "Habits", Workouts and Workout types under "Training", Body log and Measures under "Body", To-do and Archived under "Tasks", Settings under "Account"; at the bottom the user's initial and name with a sign-out button. `DrawerVariant.Responsive` with `DrawerClipMode.Never`: full window height next to the top bar on wide screens, an overlay on narrow screens
 - `/` (`Pages/Home.razor`, "Dashboard"): loads the active habits, `GET /api/habits/stats`, the entries of the current week and `GET /api/todos` in parallel. The habits and the to-dos load and fail independently
   - Four numbers: logged today (habits with an entry today, done or not done, of all active habits), on track this week (green week summaries of the habits with a goal; the note counts the red ones), the average `GoalRateLast7Days`, and the best `CurrentWeekStreak` with the habit's name
   - "This week": a table with one row per habit and one column per day (Monday to Sunday, today highlighted): ✓, ✗, the amount, or "–" for a past day without an entry, green or red as in the month view; the last column is the week summary from `MonthGrid.Summarize` as a status label. Rows follow the habit order. A day up to today can be tapped, with the same behavior as in the month view (`HabitActions.EditDayAsync`); after a change the whole page loads again, so the numbers update. A dot marks an entry with notes
@@ -129,6 +129,23 @@ In `Web/Features/Workouts/`. All API calls go through `WorkoutsClient`. In the s
 - `/workouts/types` (`WorkoutTypesPage`): the types with kind, muscle groups and the number of workouts; "Show inactive"; a menu with Edit and Delete. Delete of a type with workouts shows a message that suggests setting it inactive (the API returns `409` as well). On phones kind and muscle groups move under the name
 - `WorkoutDialog`: logs a workout (on `Date`, default today) or edits one. Date (up to today), workout type (active types, plus the type of the edited workout), "New type" (opens `WorkoutTypeDialog` and selects the new type), duration in minutes (optional, 1 to 1440), notes (optional, up to 500). With one type it is preselected
 - `WorkoutTypeDialog`: name (2 to 40), kind, muscle groups as check boxes, Active (only when editing)
+
+### Body log pages
+
+In `Web/Features/Body/`. All API calls go through `BodyClient`; texts, colors and the target math are in `BodyText`. In the sidebar under "Body". Added 2026-12-23. Measurements are irregular (weekly or every few weeks), so everything is computed from the measurements themselves, not per day or week.
+
+- `/body` (`BodyPage`): buttons for Measures and Log measurements. A period choice (3 months, 12 months (default), All). One card per active measure (`.body-grid`), a link to its page:
+  - The name and the time since the last measurement ("yesterday", "3 weeks ago"; amber after `BodyText.StaleDays` = 30 days), the latest value with its unit
+  - The change since the measurement before, green or red by the goal (`BodyText.ChangeClass`: for Decrease a decrease is green, for Increase an increase; no color without a goal or for ±0)
+  - A compact `BodyChart` of the period, the change over the period (first to last measurement in it)
+  - With a target: "Target 80 kg · 2.4 kg to go" (or "reached") and a bar from the first measurement ever to the target (`BodyText.Progress`), green when reached
+  - Without measures: an empty state with New measure
+- `/body/{id}` (`BodyMeasurePage`): back link, Edit and Log measurement (disabled for an inactive measure); facts (latest with the time since, target and distance, count since the first date, status); the same period choice; six tiles for the period (change, lowest, highest, average, count) and "Since first" (latest minus first of all); a full `BodyChart`; the history, newest first, with the change from the measurement before (colored), notes (under the date on phones), and a pencil that opens `MeasurementDialog`
+- `/body/measures` (`BodyMeasuresPage`): the measures with unit, goal, target and the number of measurements; "Show inactive"; a menu with Edit and Delete. Delete asks first and names the number of measurements that go with it
+- `BodyChart`: SVG like the habit charts (same CSS classes), with time on the x axis, so measurements weeks apart are drawn weeks apart. The y axis does not start at 0 (it spans the values and the target, in steps of 1, 2, 2.5 or 5 × 10ⁿ). Each point after the first is green or red by the change from the one before it; the target is a dashed line; tooltips on the points. Five x labels: "dd.MM." up to 183 days, "MMM yyyy" for longer. `Compact`: 56 px high, no labels, no grid
+- `LogMeasurementsDialog`: a date (up to today) and one field per measure (all active measures on `/body`, one on a measure's page), each with the last value and its date below. Empty fields are not saved; one Notes field (up to 200) is saved with every value entered. A measure that already has a measurement on that date gets the new value
+- `MeasurementDialog`: date, value and notes of one measurement; Delete
+- `BodyMeasureDialog`: name (2 to 30), unit (up to 10, required), goal (No direction, Lower is better, Higher is better), target (only with a goal), Active (only when editing)
 
 ## Habits (`/api/habits`)
 
@@ -279,6 +296,36 @@ All endpoints with an id return `404` when it does not exist.
 
 ---
 
+## Body log (`/api/body`)
+
+Body measurements over time. Added 2026-12-23. The user creates the measures (no fixed list of body parts): "Weight" in kg, "Waist" in cm, "Body fat" in %.
+
+**Entities** (`Application/Features/Body/`):
+- `BodyMeasure` — `Id (private set)`, `Name` (2 to 30, unique ignoring case), `Unit` (1 to 10), `Goal` (`BodyGoal`), `TargetValue?` (numeric(7,2); stored only with a goal), `IsActive`, `CreatedAt`
+- `BodyMeasurement` — `Id (private set)`, `BodyMeasureId`, `Date` (`DateOnly`, the user's local date), `Value` (numeric(7,2), 0.01 to 99,999.99), `Notes?` (max 200), `CreatedAt`. One per measure and day (unique index `BodyMeasureId + Date`). Deleting a measure deletes its measurements (cascade)
+- `BodyGoal` enum (`Contracts`) — `None`, `Decrease`, `Increase`: whether a change is shown green or red. In JSON a number, in the database a string (max 10)
+
+**Endpoints:**
+| Method | Route | Auth | Description |
+|---|---|---|---|
+| GET | `/api/body/measures` | Yes | Active measures in the order they were created; `?includeInactive=true` for all |
+| GET | `/api/body/measures/{id}` | Yes | One measure |
+| POST | `/api/body/measures` | Yes | `CreateBodyMeasureRequest(Name, Unit, Goal = None, TargetValue?)`. `201`; `409` when the name exists |
+| PUT | `/api/body/measures/{id}` | Yes | `UpdateBodyMeasureRequest(Name, Unit, Goal, TargetValue?, IsActive)`. `409` when the name exists |
+| DELETE | `/api/body/measures/{id}` | Yes | Deletes the measure and its measurements. `204` |
+| GET | `/api/body/measurements` | Yes | Newest first; `?from=&to=&measureId=`, all optional; `400` when `from` is after `to` |
+| GET | `/api/body/measurements/{id}` | Yes | One measurement |
+| POST | `/api/body/measurements` | Yes | `LogMeasurementsRequest(Date, Values)` with `MeasurementValue(MeasureId, Value, Notes?)`, at least one. A measure that has a measurement on that date gets the new value and notes. Returns the saved measurements. `400` when a measure does not exist or is named twice |
+| PUT | `/api/body/measurements/{id}` | Yes | `UpdateMeasurementRequest(Date, Value, Notes?)`. `409` when the measure already has a measurement on the new date |
+| DELETE | `/api/body/measurements/{id}` | Yes | `204` |
+
+All endpoints with an id return `404` when it does not exist. `BodyMeasureResponse(Id, Name, Unit, Goal, TargetValue?, IsActive, CreatedAt, MeasurementCount)`, `BodyMeasurementResponse(Id, MeasureId, Date, Value, Notes?, CreatedAt)`. Statistics (change, lowest, highest, average, distance to the target) are computed in the browser from the measurements.
+
+**Migrations applied:**
+- `AddBodyLog` (2026-12-23) — `BodyMeasures` and `BodyMeasurements` tables
+
+---
+
 ## Data (`/api/data`)
 
 Export and import of all habit data, workouts and to-dos as a JSON file, for backups and for moving data. No tables of its own: `DataService` (`Infrastructure/Features/Data/`) reads and writes habits, entries, workout types, workouts and to-dos.
@@ -296,6 +343,7 @@ Export and import of all habit data, workouts and to-dos as a JSON file, for bac
 - `ExportTodo(Title, Notes?, Priority, DueDate?, IsCompleted, CompletedAt?, ArchivedAt?, CreatedAt)` — `Priority` as text (`"High"`); the same limits as `CreateTodoRequest`
 - `ExportWorkoutType(Name, Kind, MuscleGroups, IsActive, CreatedAt)` — `Kind` and the muscle groups as text (`"Strength"`, `"UpperBack"`)
 - `ExportWorkout(Date, WorkoutType, DurationMinutes?, Notes?, CreatedAt)` — `WorkoutType` is the type's name
+- `ExportBodyMeasure(Name, Unit, Goal, TargetValue?, IsActive, CreatedAt, Measurements)` and `ExportBodyMeasurement(Date, Value, Notes?, CreatedAt)` — `DataExport.BodyMeasures`, added 2026-12-23, optional like `Todos`; `Goal` as text (`"Decrease"`). Export: all measures, each with its measurements from `from` to `to`. Import: measures matched by name ignoring case (a missing one is created as in the file, an existing one keeps its settings); measurements in the period matched by measure and date, replaced or skipped like entries. `ImportResult` has `BodyMeasuresCreated`, `BodyMeasurementsCreated`, `BodyMeasurementsReplaced`, `BodyMeasurementsSkipped` (all default 0, added at the end)
 - `ImportRequest(Data, From?, To?, ReplaceExisting)` — only entries and workouts of the file from `From` to `To` are imported; to-dos and workout types are always all imported
 - `ImportResult(HabitsCreated, EntriesCreated, EntriesReplaced, EntriesSkipped, HabitsWithOtherType, TodosCreated, TodosReplaced, TodosSkipped, WorkoutTypesCreated, WorkoutsCreated, WorkoutsReplaced, WorkoutsSkipped)`
 

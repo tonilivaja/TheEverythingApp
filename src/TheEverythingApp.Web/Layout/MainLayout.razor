@@ -35,6 +35,9 @@
 				<div class="app-nav-section">Training</div>
 				<MudNavLink Href="workouts" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.FitnessCenter">Workouts</MudNavLink>
 				<MudNavLink Href="workouts/types" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Category">Workout types</MudNavLink>
+				<div class="app-nav-section">Body</div>
+				<MudNavLink Href="body" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.MonitorWeight">Body log</MudNavLink>
+				<MudNavLink Href="body/measures" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Straighten">Measures</MudNavLink>
 				<div class="app-nav-section">Tasks</div>
 				<MudNavLink Href="todos" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.TaskAlt">To-do</MudNavLink>
 				<MudNavLink Href="todos/archived" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Inventory2">Archived</MudNavLink>
@@ -120,6 +123,12 @@
 			return [("Workouts", null)];
 		if (path == "workouts/types")
 			return [("Workouts", "workouts"), ("Workout types", null)];
+		if (path == "body")
+			return [("Body log", null)];
+		if (path == "body/measures")
+			return [("Body log", "body"), ("Measures", null)];
+		if (path.StartsWith("body/"))
+			return [("Body log", "body"), ("Details", null)];
 		if (path == "todos")
 			return [("To-do", null)];
 		if (path == "todos/archived")

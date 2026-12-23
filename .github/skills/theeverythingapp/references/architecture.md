@@ -184,6 +184,16 @@ TheEverythingApp.Web/
 │       ├── Deadline.cs               # Deadline presets (in 2 days, end of next week...) and their dates
 │       ├── TodoActions.cs            # Delete confirmation, sort by priority
 │       └── TodoText.cs               # Display formats: deadline as text, priority
+│   ├── Body/
+│   │   ├── BodyClient.cs             # All /api/body calls; throws ApiException
+│   │   ├── BodyPage.razor            # /body: one card per measure with latest value, change, small chart, target
+│   │   ├── BodyMeasurePage.razor     # /body/{id}: stats, chart and history of one measure
+│   │   ├── BodyMeasuresPage.razor    # /body/measures: the measures
+│   │   ├── BodyChart.razor           # Measurements over time (SVG), full or compact
+│   │   ├── BodyMeasureDialog.razor   # Create and edit a measure
+│   │   ├── LogMeasurementsDialog.razor # Log one or more measures on one date
+│   │   ├── MeasurementDialog.razor   # Change or delete one measurement
+│   │   └── BodyText.cs               # Formats, change colors, time since, target progress
 │   └── Workouts/
 │       ├── WorkoutsClient.cs         # All /api/workouts calls; throws ApiException
 │       ├── WorkoutsPage.razor        # /workouts: period and type filter, totals, breakdowns, the log

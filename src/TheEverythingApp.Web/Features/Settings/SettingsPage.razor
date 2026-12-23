@@ -38,7 +38,7 @@
 	<div class="settings-section-text">
 		<MudText Typo="Typo.h6">Export</MudText>
 		<MudText Typo="Typo.body2" Class="mud-text-secondary">
-			Downloads a JSON file with all habits and their entries and the workouts in the chosen period, and all workout types and to-dos (the period does not apply to them).
+			Downloads a JSON file with all habits and their entries, the workouts and the body measurements in the chosen period, and all workout types, body measures and to-dos (the period does not apply to them).
 			Keep it as a backup, or import it again.
 		</MudText>
 	</div>
@@ -55,7 +55,7 @@
 		<MudText Typo="Typo.h6">Import</MudText>
 		<MudText Typo="Typo.body2" Class="mud-text-secondary">
 			Reads a file exported from this app. Habits are matched by name: a habit that does not exist yet is created as it is in the file,
-			and an existing habit keeps its settings. Workout types are matched by name, to-dos and workouts by their creation time. Everything is imported, or nothing.
+			and an existing habit keeps its settings. Workout types and body measures are matched by name, to-dos and workouts by their creation time, body measurements by measure and date. Everything is imported, or nothing.
 		</MudText>
 	</div>
 	<div class="settings-section-body">
@@ -83,12 +83,13 @@
 				<div><dt>Entries</dt><dd>@FileEntries.Count()@EntryDates</dd></div>
 				<div><dt>To-dos</dt><dd>@(_file.Todos?.Count ?? 0)</dd></div>
 				<div><dt>Workouts</dt><dd>@(_file.Workouts?.Count ?? 0), @(_file.WorkoutTypes?.Count ?? 0) workout types</dd></div>
+				<div><dt>Body</dt><dd>@(_file.BodyMeasures?.Sum(m => m.Measurements.Count) ?? 0) measurements, @(_file.BodyMeasures?.Count ?? 0) measures</dd></div>
 			</dl>
 
-			<DateRangeSelect Range="_importRange" Label="Import entries and workouts from" Changed="StateHasChanged" />
+			<DateRangeSelect Range="_importRange" Label="Import entries, workouts and measurements from" Changed="StateHasChanged" />
 			<MudText Typo="Typo.body2" Class="mt-2">@EntriesInRange of the file's entries and @WorkoutsInRange of its workouts are in this period.</MudText>
 			<MudSwitch T="bool" @bind-Value="_replaceExisting" Color="Color.Primary" Class="mt-2"
-				Label="Replace entries that already exist on the same date, and to-dos and workouts that already exist" />
+				Label="Replace entries and measurements that already exist on the same date, and to-dos and workouts that already exist" />
 			<div>
 				<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" StartIcon="@Icons.Material.Rounded.Upload"
 					OnClick="ImportAsync" Disabled="_importBusy || !_importRange.IsValid(LocalDate.Today)">Import</MudButton>
@@ -104,6 +105,8 @@
 				@Count(result.TodosSkipped, "to-do skipped", "to-dos skipped") (already in the app).
 				@Count(result.WorkoutTypesCreated, "new workout type"), @Count(result.WorkoutsCreated, "new workout"),
 				@Count(result.WorkoutsReplaced, "workout replaced", "workouts replaced"), @Count(result.WorkoutsSkipped, "workout skipped", "workouts skipped") (already in the app, or without a known workout type).
+				@Count(result.BodyMeasuresCreated, "new body measure"), @Count(result.BodyMeasurementsCreated, "new measurement"),
+				@Count(result.BodyMeasurementsReplaced, "measurement replaced", "measurements replaced"), @Count(result.BodyMeasurementsSkipped, "measurement skipped", "measurements skipped") (already in the app).
 			</MudAlert>
 			@if (result.HabitsWithOtherType.Count > 0)
 			{

@@ -1,0 +1,170 @@
+@page "/body"
+@inject BodyClient Body
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Body log</PageTitle>
+
+<PageHeader Title="Body log" Subtitle="Your measurements over time. Measure whenever it suits you; every value counts from its date.">
+	<Actions>
+		<MudButton Href="body/measures" Variant="Variant.Outlined" StartIcon="@Icons.Material.Rounded.Straighten">Measures</MudButton>
+		<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" OnClick="LogAsync"
+			Disabled="@(_measures is not { Count: > 0 })">Log measurements</MudButton>
+	</Actions>
+</PageHeader>
+
+@if (_loadError is not null)
+{
+	<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+	<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+}
+else if (_measures is null || _measurements is null)
+{
+	<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_measures.Count == 0)
+{
+	<MudPaper Outlined="true" Class="empty-state">
+		<MudIcon Icon="@Icons.Material.Rounded.Straighten" Size="Size.Large" Class="mud-text-secondary" />
+		<MudText Typo="Typo.h6">Nothing to measure yet</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Add what you measure, for example Weight in kg or Waist in cm.</MudText>
+		<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Add" OnClick="NewMeasureAsync" Class="mt-3">New measure</MudButton>
+	</MudPaper>
+}
+else
+{
+	<div class="section-header">
+		<div>
+			<MudText Typo="Typo.h6">Measures</MudText>
+			<MudText Typo="Typo.body2" Class="mud-text-secondary">Change and chart for the last @BodyText.PeriodName(_period).ToLowerInvariant(); tap a measure for details</MudText>
+		</div>
+		<div class="segmented" role="group" aria-label="Period">
+			@foreach (var days in BodyText.Periods)
+			{
+				<button type="button" class="@(days == _period ? "current" : null)" @onclick="() => _period = days">@BodyText.PeriodName(days)</button>
+			}
+		</div>
+	</div>
+
+	<div class="body-grid">
+		@foreach (var measure in _measures)
+		{
+			var all = Of(measure);
+			var latest = all.LastOrDefault();
+			var previous = all.Count > 1 ? all[^2] : null;
+			var from = BodyText.PeriodStart(_period, _today, all);
+			var inPeriod = all.Where(m => m.Date >= from).ToList();
+			<a class="body-card" href="@($"body/{measure.Id}")">
+				<div class="body-card-head">
+					<span class="body-card-name">@measure.Name</span>
+					@if (latest is not null)
+					{
+						var stale = _today.DayNumber - latest.Date.DayNumber > BodyText.StaleDays;
+						<span class="@(stale ? "body-card-ago stale" : "body-card-ago")" title="@BodyText.Date(latest.Date)">@BodyText.Ago(latest.Date, _today)</span>
+					}
+				</div>
+
+				@if (latest is null)
+				{
+					<div class="body-card-value none">–</div>
+					<div class="body-card-line">No measurements yet</div>
+				}
+				else
+				{
+					<div class="body-card-value">@BodyText.Number(latest.Value)<span class="kpi-of"> @measure.Unit</span></div>
+					@if (previous is not null)
+					{
+						var delta = latest.Value - previous.Value;
+						<div class="@($"body-card-line {BodyText.ChangeClass(measure.Goal, delta)}")">
+							@BodyText.Change(delta, measure.Unit) <span class="body-card-muted">since @BodyText.Date(previous.Date)</span>
+						</div>
+					}
+					else
+					{
+						<div class="body-card-line">First measurement</div>
+					}
+
+					<BodyChart Measure="measure" Measurements="inPeriod" From="from" To="_today" Compact="true" />
+
+					@if (inPeriod.Count > 1)
+					{
+						var change = inPeriod[^1].Value - inPeriod[0].Value;
+						<div class="body-card-line">
+							<span class="@BodyText.ChangeClass(measure.Goal, change)">@BodyText.Change(change, measure.Unit)</span>
+							<span class="body-card-muted">over @inPeriod.Count measurements since @BodyText.Date(inPeriod[0].Date)</span>
+						</div>
+					}
+
+					@if (BodyText.Progress(measure, all[0].Value, latest.Value) is { } progress)
+					{
+						<div class="body-card-target">
+							<div class="body-card-muted">@BodyText.TargetText(measure, latest.Value)</div>
+							<div class="body-progress"><div class="@(progress >= 1 ? "good" : null)" style="@ProgressStyle(progress)"></div></div>
+						</div>
+					}
+				}
+			</a>
+		}
+	</div>
+	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
+		Green and red follow each measure's goal: for "lower is better", a decrease is green. The time since the last measurement is amber after @BodyText.StaleDays days.
+		A target bar shows the way from the first measurement to the target.
+	</MudText>
+}
+
+@code {
+	private List<BodyMeasureResponse>? _measures;
+	private List<BodyMeasurementResponse>? _measurements;
+	private string? _loadError;
+	private int _period = 365;
+	private DateOnly _today;
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		_today = LocalDate.Today;
+		try
+		{
+			var measuresTask = Body.GetMeasuresAsync(includeInactive: false);
+			var measurementsTask = Body.GetMeasurementsAsync();
+			_measures = await measuresTask;
+			_measurements = await measurementsTask;
+		}
+		catch (ApiException ex)
+		{
+			_loadError = ex.Message;
+		}
+	}
+
+	// All measurements of the measure, oldest first.
+	private List<BodyMeasurementResponse> Of(BodyMeasureResponse measure) =>
+		_measurements!.Where(m => m.MeasureId == measure.Id).OrderBy(m => m.Date).ToList();
+
+	private static string ProgressStyle(double progress) =>
+		$"width: {(progress * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}%";
+
+	private async Task LogAsync()
+	{
+		var latest = _measurements!.GroupBy(m => m.MeasureId).ToDictionary(g => g.Key, g => g.MaxBy(m => m.Date)!);
+		var parameters = new DialogParameters<LogMeasurementsDialog>
+		{
+			{ x => x.Measures, _measures! },
+			{ x => x.Latest, latest }
+		};
+		var dialog = await Dialogs.ShowAsync<LogMeasurementsDialog>("Log measurements", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+		{
+			Snackbar.Add("Measurements saved.", Severity.Success);
+			await LoadAsync();
+		}
+	}
+
+	private async Task NewMeasureAsync()
+	{
+		var dialog = await Dialogs.ShowAsync<BodyMeasureDialog>("New measure", DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+}

@@ -3,11 +3,13 @@ using TheEverythingApp.Application.Features.Auth;
 using TheEverythingApp.Application.Features.Data;
 using TheEverythingApp.Application.Features.Habits;
 using TheEverythingApp.Application.Features.Todos;
+using TheEverythingApp.Application.Features.Body;
 using TheEverythingApp.Application.Features.Workouts;
 using TheEverythingApp.Infrastructure.Features.Auth;
 using TheEverythingApp.Infrastructure.Features.Data;
 using TheEverythingApp.Infrastructure.Features.Habits;
 using TheEverythingApp.Infrastructure.Features.Todos;
+using TheEverythingApp.Infrastructure.Features.Body;
 using TheEverythingApp.Infrastructure.Features.Workouts;
 
 namespace TheEverythingApp.Infrastructure;
@@ -22,6 +24,7 @@ public static class ServiceCollectionExtension
 		services.AddScoped<IDataService, DataService>();
 		services.AddScoped<ITodoService, TodoService>();
 		services.AddScoped<IWorkoutService, WorkoutService>();
+		services.AddScoped<IBodyService, BodyService>();
 
 		return services;
 	}

@@ -1,0 +1,96 @@
+@inject BodyClient Body
+
+@*
+	Logs one or more measures on one date. A field left empty is not saved. A measure that already has a measurement
+	on that date gets the new value. The notes are saved with every value entered. Closes with Ok when something was saved.
+*@
+<MudDialog>
+	<DialogContent>
+		<MudDatePicker Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Date="_date" Label="Date" MaxDate="DateTime.Today"
+			Editable="false" Class="mb-3" />
+
+		@foreach (var measure in Measures)
+		{
+			<MudNumericField T="decimal?" Variant="Variant.Outlined" Margin="Margin.Dense" Value="_values.GetValueOrDefault(measure.Id)"
+				ValueChanged="value => _values[measure.Id] = value" Label="@($"{measure.Name} ({measure.Unit})")"
+				HelperText="@LastText(measure)" Min="0m" Format="0.##" HideSpinButtons="true" Immediate="true"
+				AutoFocus="@(measure == Measures[0])" Class="mb-3" />
+		}
+
+		<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_notes" Label="Notes"
+			HelperText="Optional, up to 200 characters. Saved with each value entered" MaxLength="200" Class="mb-3" />
+
+		@if (_error is not null)
+		{
+			<MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+		}
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="Cancel">Cancel</MudButton>
+		<MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy">Save</MudButton>
+	</DialogActions>
+</MudDialog>
+
+@code {
+	[CascadingParameter]
+	private IMudDialogInstance MudDialog { get; set; } = null!;
+
+	// The measures to show fields for, in this order.
+	[Parameter, EditorRequired]
+	public List<BodyMeasureResponse> Measures { get; set; } = [];
+
+	// The latest measurement of each measure, shown below its field.
+	[Parameter]
+	public Dictionary<int, BodyMeasurementResponse> Latest { get; set; } = [];
+
+	private DateTime? _date = DateTime.Today;
+	private readonly Dictionary<int, decimal?> _values = [];
+	private string? _notes;
+	private string? _error;
+	private bool _busy;
+
+	private string LastText(BodyMeasureResponse measure) =>
+		Latest.TryGetValue(measure.Id, out var last)
+			? $"Last: {BodyText.Value(last.Value, measure.Unit)} on {BodyText.Date(last.Date)}"
+			: "No measurement yet";
+
+	private void Cancel() => MudDialog.Cancel();
+
+	private async Task SaveAsync()
+	{
+		_error = null;
+		var values = _values.Where(v => v.Value is > 0).ToList();
+		if (_date is null)
+		{
+			_error = "Choose a date.";
+			return;
+		}
+		if (values.Count == 0)
+		{
+			_error = "Enter at least one value.";
+			return;
+		}
+		if (_notes?.Length > 200)
+		{
+			_error = "Notes cannot exceed 200 characters.";
+			return;
+		}
+
+		_busy = true;
+		var notes = string.IsNullOrWhiteSpace(_notes) ? null : _notes.Trim();
+		try
+		{
+			await Body.LogAsync(new LogMeasurementsRequest(DateOnly.FromDateTime(_date.Value),
+				values.Select(v => new MeasurementValue(v.Key, v.Value!.Value, notes)).ToList()));
+			MudDialog.Close(DialogResult.Ok(true));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+}

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using TheEverythingApp.Contracts.Common;
+using TheEverythingApp.Contracts.Features.Body;
 using TheEverythingApp.Contracts.Features.Habits;
 using TheEverythingApp.Contracts.Features.Todos;
 using TheEverythingApp.Contracts.Features.Workouts;
@@ -25,7 +26,9 @@ public record DataExport(
 	// All workout types. Null in files exported before workouts existed.
 	List<ExportWorkoutType>? WorkoutTypes = null,
 	// The workouts from From to To. Null in files exported before workouts existed.
-	List<ExportWorkout>? Workouts = null)
+	List<ExportWorkout>? Workouts = null,
+	// All body measures, each with its measurements from From to To. Null in files exported before the body log existed.
+	List<ExportBodyMeasure>? BodyMeasures = null)
 {
 	public const int CurrentFormatVersion = 1;
 }
@@ -126,6 +129,39 @@ public record ExportWorkout(
 
 	DateTime CreatedAt);
 
+public record ExportBodyMeasure(
+	[Required]
+	[MinLength(2, ErrorMessage = "A measure name must be at least 2 characters.")]
+	[MaxLength(30, ErrorMessage = "A measure name cannot exceed 30 characters.")]
+	string Name,
+
+	[Required]
+	[MaxLength(10, ErrorMessage = "A measure unit cannot exceed 10 characters.")]
+	string Unit,
+
+	[property: JsonConverter(typeof(JsonStringEnumConverter<BodyGoal>))]
+	BodyGoal Goal,
+
+	[Range(0.01, 99999.99, ErrorMessage = "A measure target must be between 0.01 and 99,999.99.")]
+	decimal? TargetValue,
+
+	bool IsActive,
+	DateTime CreatedAt,
+
+	[Required]
+	List<ExportBodyMeasurement> Measurements);
+
+public record ExportBodyMeasurement(
+	DateOnly Date,
+
+	[Range(0.01, 99999.99, ErrorMessage = "A measurement must be between 0.01 and 99,999.99.")]
+	decimal Value,
+
+	[MaxLength(200, ErrorMessage = "Measurement notes cannot exceed 200 characters.")]
+	string? Notes,
+
+	DateTime CreatedAt);
+
 public record ImportRequest(
 	[Required]
 	DataExport Data,
@@ -153,4 +189,9 @@ public record ImportResult(
 	int WorkoutsCreated,
 	int WorkoutsReplaced,
 	// Workouts that already exist (ReplaceExisting false), or whose type is neither in the file nor in the app.
-	int WorkoutsSkipped);
+	int WorkoutsSkipped,
+	int BodyMeasuresCreated = 0,
+	int BodyMeasurementsCreated = 0,
+	int BodyMeasurementsReplaced = 0,
+	// Measurements on a date that already has one for the same measure (ReplaceExisting false).
+	int BodyMeasurementsSkipped = 0);

@@ -1,0 +1,190 @@
+@page "/body/{Id:int}"
+@inject BodyClient Body
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>@(_measure?.Name ?? "Measure")</PageTitle>
+
+@if (_loadError is not null)
+{
+	<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+	<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+}
+else if (_notFound)
+{
+	<MudText>This measure does not exist. It may have been deleted.</MudText>
+}
+else if (_measure is null || _all is null)
+{
+	<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+	var from = BodyText.PeriodStart(_period, _today, _all);
+	var inPeriod = _all.Where(m => m.Date >= from).ToList();
+	var latest = _all.LastOrDefault();
+
+	<PageHeader Title="@_measure.Name" Subtitle="@($"{BodyText.Goal(_measure.Goal)}, in {_measure.Unit}")" BackHref="body" BackText="Body log">
+		<Actions>
+			<MudButton StartIcon="@Icons.Material.Rounded.Edit" Variant="Variant.Outlined" OnClick="EditAsync">Edit</MudButton>
+			<MudButton StartIcon="@Icons.Material.Rounded.Add" Variant="Variant.Filled" Color="Color.Primary" OnClick="LogAsync"
+				Disabled="!_measure.IsActive">Log measurement</MudButton>
+		</Actions>
+	</PageHeader>
+
+	<dl class="facts mb-5">
+		<div><dt>Latest</dt><dd>@(latest is null ? "–" : $"{BodyText.Value(latest.Value, _measure.Unit)}, {BodyText.Ago(latest.Date, _today)}")</dd></div>
+		<div><dt>Target</dt><dd>@(BodyText.TargetText(_measure, latest?.Value, label: false) ?? "None")</dd></div>
+		<div><dt>Measurements</dt><dd>@_all.Count@(_all.Count > 0 ? $" since {BodyText.Date(_all[0].Date)}" : "")</dd></div>
+		<div><dt>Status</dt><dd>@(_measure.IsActive ? "Active" : "Inactive")</dd></div>
+	</dl>
+
+	<div class="section-header">
+		<div>
+			<MudText Typo="Typo.h6">Chart</MudText>
+			<MudText Typo="Typo.body2" Class="mud-text-secondary">@(_measure.TargetValue.HasValue ? "The dashed line is the target. " : "")A point is green or red by the change from the one before it</MudText>
+		</div>
+		<div class="segmented" role="group" aria-label="Period">
+			@foreach (var days in BodyText.Periods)
+			{
+				<button type="button" class="@(days == _period ? "current" : null)" @onclick="() => _period = days">@BodyText.PeriodName(days)</button>
+			}
+		</div>
+	</div>
+
+	<MudGrid Spacing="3" Class="mb-4">
+		<StatTile Label="Change in period" Value="@(inPeriod.Count > 1 ? BodyText.Change(inPeriod[^1].Value - inPeriod[0].Value, _measure.Unit) : "–")" />
+		<StatTile Label="Lowest" Value="@(inPeriod.Count > 0 ? BodyText.Value(inPeriod.Min(m => m.Value), _measure.Unit) : "–")" />
+		<StatTile Label="Highest" Value="@(inPeriod.Count > 0 ? BodyText.Value(inPeriod.Max(m => m.Value), _measure.Unit) : "–")" />
+		<StatTile Label="Average" Value="@(inPeriod.Count > 0 ? BodyText.Value(Math.Round(inPeriod.Average(m => m.Value), 2), _measure.Unit) : "–")" />
+		<StatTile Label="Measurements" Value="@inPeriod.Count.ToString()" />
+		<StatTile Label="Since first" Value="@(_all.Count > 1 ? BodyText.Change(_all[^1].Value - _all[0].Value, _measure.Unit) : "–")" />
+	</MudGrid>
+
+	<MudPaper Outlined="true" Class="chart mb-2">
+		<BodyChart Measure="_measure" Measurements="inPeriod" From="from" To="_today" />
+	</MudPaper>
+	<MudText Typo="Typo.caption" Class="d-block mb-6 mud-text-secondary">
+		Lowest, highest, average and change are for the chosen period; "since first" compares the latest measurement with the first one.
+	</MudText>
+
+	<div class="section-header">
+		<MudText Typo="Typo.h6">History</MudText>
+	</div>
+
+	@if (_all.Count == 0)
+	{
+		<MudText>No measurements yet.</MudText>
+	}
+	else
+	{
+		<div class="data-table-wrap">
+			<table class="data-table workout-table body-table">
+				<thead>
+					<tr>
+						<th class="text-left">Date</th>
+						<th class="text-right">Value</th>
+						<th class="text-right">Change</th>
+						<th class="text-left hide-phone">Notes</th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (var i = _all.Count - 1; i >= 0; i--)
+					{
+						var m = _all[i];
+						var delta = i == 0 ? (decimal?)null : m.Value - _all[i - 1].Value;
+						<tr>
+							<td class="text-left">
+								@BodyText.Date(m.Date)
+								@if (!string.IsNullOrEmpty(m.Notes))
+								{
+									<div class="table-sub phone-only">@m.Notes</div>
+								}
+							</td>
+							<td class="text-right table-strong">@BodyText.Value(m.Value, _measure.Unit)</td>
+							<td class="@($"text-right {(delta is { } d ? BodyText.ChangeClass(_measure.Goal, d) : "")}")">
+								@(delta is { } change ? BodyText.Change(change, _measure.Unit) : "–")
+							</td>
+							<td class="text-left hide-phone">@m.Notes</td>
+							<td class="text-right">
+								<MudIconButton Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" OnClick="() => EditMeasurementAsync(m)"
+									aria-label="Edit measurement" title="Edit measurement" />
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">Change: compared with the measurement before it. The pencil changes or deletes a measurement.</MudText>
+	}
+}
+
+@code {
+	[Parameter]
+	public int Id { get; set; }
+
+	private BodyMeasureResponse? _measure;
+	// Oldest first.
+	private List<BodyMeasurementResponse>? _all;
+	private string? _loadError;
+	private bool _notFound;
+	private int _period = 365;
+	private DateOnly _today;
+
+	protected override Task OnParametersSetAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		_today = LocalDate.Today;
+		try
+		{
+			var measureTask = Body.GetMeasureAsync(Id);
+			var measurementsTask = Body.GetMeasurementsAsync(Id);
+			_measure = await measureTask;
+			_notFound = _measure is null;
+			_all = (await measurementsTask).OrderBy(m => m.Date).ToList();
+		}
+		catch (ApiException ex)
+		{
+			_loadError = ex.Message;
+		}
+	}
+
+	private async Task LogAsync()
+	{
+		var parameters = new DialogParameters<LogMeasurementsDialog>
+		{
+			{ x => x.Measures, [_measure!] },
+			{ x => x.Latest, _all!.Count > 0 ? new Dictionary<int, BodyMeasurementResponse> { [_measure!.Id] = _all[^1] } : [] }
+		};
+		var dialog = await Dialogs.ShowAsync<LogMeasurementsDialog>($"Log {_measure!.Name}", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+		{
+			Snackbar.Add("Measurement saved.", Severity.Success);
+			await LoadAsync();
+		}
+	}
+
+	private async Task EditAsync()
+	{
+		var parameters = new DialogParameters<BodyMeasureDialog> { { x => x.Measure, _measure } };
+		var dialog = await Dialogs.ShowAsync<BodyMeasureDialog>($"Edit measure: {_measure!.Name}", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task EditMeasurementAsync(BodyMeasurementResponse measurement)
+	{
+		var parameters = new DialogParameters<MeasurementDialog>
+		{
+			{ x => x.Measure, _measure! },
+			{ x => x.Measurement, measurement }
+		};
+		var dialog = await Dialogs.ShowAsync<MeasurementDialog>($"{_measure!.Name}: {BodyText.Date(measurement.Date)}", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+}

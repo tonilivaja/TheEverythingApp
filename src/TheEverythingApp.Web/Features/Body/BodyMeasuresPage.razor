@@ -1,0 +1,148 @@
+@page "/body/measures"
+@inject BodyClient Body
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Measures</PageTitle>
+
+<PageHeader Title="Measures" Subtitle="What you measure, with its unit and the direction you want it to go." BackHref="body" BackText="Body log">
+	<Actions>
+		<MudSwitch T="bool" @bind-Value="_showInactive" Label="Show inactive" Color="Color.Primary" />
+		<MudButton StartIcon="@Icons.Material.Rounded.Add" Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">New measure</MudButton>
+	</Actions>
+</PageHeader>
+
+@if (_measures is null)
+{
+	@if (_loadError is null)
+	{
+		<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+	}
+	else
+	{
+		<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+		<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+	}
+}
+else if (Shown.Count == 0)
+{
+	<MudPaper Outlined="true" Class="empty-state">
+		<MudIcon Icon="@Icons.Material.Rounded.Straighten" Size="Size.Large" Class="mud-text-secondary" />
+		<MudText Typo="Typo.h6">No measures yet</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Create one with New measure, for example Weight in kg, Waist in cm or Body fat in %.</MudText>
+	</MudPaper>
+}
+else
+{
+	<div class="data-table-wrap">
+		<table class="data-table workout-table">
+			<thead>
+				<tr>
+					<th class="text-left">Measure</th>
+					<th class="text-left hide-phone">Unit</th>
+					<th class="text-left hide-phone">Goal</th>
+					<th class="text-left hide-phone">Target</th>
+					<th class="text-right">Measurements</th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody>
+				@foreach (var measure in Shown)
+				{
+					<tr class="@(measure.IsActive ? null : "inactive")">
+						<td class="text-left">
+							<a class="table-link" href="@($"body/{measure.Id}")">@measure.Name</a>
+							@if (!measure.IsActive)
+							{
+								<span class="badge ml-1">Inactive</span>
+							}
+							<div class="table-sub phone-only">
+								@measure.Unit · @BodyText.Goal(measure.Goal)@(measure.TargetValue is { } t ? $" · target {BodyText.Value(t, measure.Unit)}" : "")
+							</div>
+						</td>
+						<td class="text-left hide-phone">@measure.Unit</td>
+						<td class="text-left hide-phone">@BodyText.Goal(measure.Goal)</td>
+						<td class="text-left hide-phone">@(measure.TargetValue is { } target ? BodyText.Value(target, measure.Unit) : "–")</td>
+						<td class="text-right">@measure.MeasurementCount</td>
+						<td class="text-right">
+							<MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+								aria-label="@($"Actions: {measure.Name}")">
+								<MudMenuItem Icon="@Icons.Material.Rounded.Edit" OnClick="() => EditAsync(measure)">Edit</MudMenuItem>
+								<MudMenuItem Icon="@Icons.Material.Rounded.Delete" OnClick="() => DeleteAsync(measure)">Delete</MudMenuItem>
+							</MudMenu>
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
+		Deleting a measure deletes its measurements. To keep them, edit the measure and turn off Active instead.
+	</MudText>
+}
+
+@code {
+	private List<BodyMeasureResponse>? _measures;
+	private string? _loadError;
+	private bool _showInactive;
+
+	private List<BodyMeasureResponse> Shown => _measures!.Where(m => _showInactive || m.IsActive).ToList();
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		try
+		{
+			_measures = await Body.GetMeasuresAsync(includeInactive: true);
+		}
+		catch (ApiException ex)
+		{
+			_loadError = ex.Message;
+		}
+	}
+
+	private async Task CreateAsync()
+	{
+		var dialog = await Dialogs.ShowAsync<BodyMeasureDialog>("New measure", DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false, Data: BodyMeasureResponse saved })
+		{
+			Snackbar.Add($"'{saved.Name}' was created.", Severity.Success);
+			await LoadAsync();
+		}
+	}
+
+	private async Task EditAsync(BodyMeasureResponse measure)
+	{
+		var parameters = new DialogParameters<BodyMeasureDialog> { { x => x.Measure, measure } };
+		var dialog = await Dialogs.ShowAsync<BodyMeasureDialog>($"Edit measure: {measure.Name}", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task DeleteAsync(BodyMeasureResponse measure)
+	{
+		var count = measure.MeasurementCount;
+		var confirmed = await Dialogs.ShowMessageBoxAsync(
+			"Delete measure",
+			count == 0
+				? $"Delete '{measure.Name}'?"
+				: $"Delete '{measure.Name}' and its {count} {(count == 1 ? "measurement" : "measurements")}? This cannot be undone. To keep them, edit the measure and turn off Active instead.",
+			yesText: "Delete",
+			cancelText: "Cancel");
+		if (confirmed != true)
+			return;
+
+		try
+		{
+			await Body.DeleteMeasureAsync(measure.Id);
+			Snackbar.Add($"'{measure.Name}' was deleted.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+}

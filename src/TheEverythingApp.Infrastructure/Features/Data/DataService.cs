@@ -2,9 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using TheEverythingApp.Application.Features.Data;
 using TheEverythingApp.Application.Features.Habits;
 using TheEverythingApp.Application.Features.Todos;
+using TheEverythingApp.Application.Features.Body;
 using TheEverythingApp.Application.Features.Workouts;
 using TheEverythingApp.Contracts.Features.Data;
 using TheEverythingApp.Contracts.Features.Habits;
+using TheEverythingApp.Contracts.Features.Body;
 using TheEverythingApp.Contracts.Features.Workouts;
 using TheEverythingApp.Infrastructure.Persistence;
 
@@ -54,6 +56,18 @@ public class DataService : IDataService
 			.ThenBy(w => w.CreatedAt)
 			.ToListAsync();
 
+		var bodyMeasures = await _context.BodyMeasures
+			.AsNoTracking()
+			.OrderBy(m => m.CreatedAt)
+			.ToListAsync();
+
+		var bodyMeasurements = (await _context.BodyMeasurements
+			.AsNoTracking()
+			.Where(x => (from == null || x.Date >= from) && (to == null || x.Date <= to))
+			.OrderBy(x => x.Date)
+			.ToListAsync())
+			.ToLookup(x => x.BodyMeasureId);
+
 		return new DataExport(
 			DataExport.CurrentFormatVersion,
 			DateTime.UtcNow,
@@ -73,6 +87,10 @@ public class DataService : IDataService
 				.ToList(),
 			workouts
 				.Select(w => new ExportWorkout(w.Date, w.WorkoutType.Name, w.DurationMinutes, w.Notes, w.CreatedAt))
+				.ToList(),
+			bodyMeasures
+				.Select(m => new ExportBodyMeasure(m.Name, m.Unit, m.Goal, m.TargetValue, m.IsActive, m.CreatedAt,
+					bodyMeasurements[m.Id].Select(x => new ExportBodyMeasurement(x.Date, x.Value, x.Notes, x.CreatedAt)).ToList()))
 				.ToList());
 	}
 
@@ -174,12 +192,74 @@ public class DataService : IDataService
 
 		var (todosCreated, todosReplaced, todosSkipped) = await ImportTodosAsync(request.Data.Todos ?? [], request.ReplaceExisting);
 		var (typesCreated, workoutsCreated, workoutsReplaced, workoutsSkipped) = await ImportWorkoutsAsync(request);
+		var (measuresCreated, measurementsCreated, measurementsReplaced, measurementsSkipped) = await ImportBodyAsync(request);
 
 		await _context.SaveChangesAsync();
 		await transaction.CommitAsync();
 
 		return new ImportResult(habitsCreated, created, replaced, skipped, otherType, todosCreated, todosReplaced, todosSkipped,
-			typesCreated, workoutsCreated, workoutsReplaced, workoutsSkipped);
+			typesCreated, workoutsCreated, workoutsReplaced, workoutsSkipped,
+			measuresCreated, measurementsCreated, measurementsReplaced, measurementsSkipped);
+	}
+
+	// Body measures are matched by name, ignoring case; a measure that does not exist is created as in the file, and an
+	// existing measure keeps its settings. A measurement is the same as an existing one when the measure and the date
+	// are the same (there is one per measure and day).
+	private async Task<(int MeasuresCreated, int Created, int Replaced, int Skipped)> ImportBodyAsync(ImportRequest request)
+	{
+		var measures = await _context.BodyMeasures.Include(m => m.Measurements).ToListAsync();
+		int measuresCreated = 0, created = 0, replaced = 0, skipped = 0;
+
+		foreach (var source in request.Data.BodyMeasures ?? [])
+		{
+			var measure = measures.FirstOrDefault(m => string.Equals(m.Name, source.Name.Trim(), StringComparison.OrdinalIgnoreCase));
+			if (measure is null)
+			{
+				var goal = Enum.IsDefined(source.Goal) ? source.Goal : BodyGoal.None;
+				measure = new BodyMeasure
+				{
+					Name = source.Name.Trim(),
+					Unit = source.Unit.Trim(),
+					Goal = goal,
+					TargetValue = goal == BodyGoal.None ? null : source.TargetValue,
+					IsActive = source.IsActive,
+					CreatedAt = ToUtc(source.CreatedAt)
+				};
+				_context.BodyMeasures.Add(measure);
+				measures.Add(measure);
+				measuresCreated++;
+			}
+
+			var sourceMeasurements = source.Measurements
+				.Where(x => (request.From == null || x.Date >= request.From) && (request.To == null || x.Date <= request.To))
+				.GroupBy(x => x.Date)
+				.Select(g => g.Last());
+
+			foreach (var sourceMeasurement in sourceMeasurements)
+			{
+				var measurement = measure.Measurements.FirstOrDefault(x => x.Date == sourceMeasurement.Date);
+				if (measurement is not null)
+				{
+					if (!request.ReplaceExisting)
+					{
+						skipped++;
+						continue;
+					}
+					replaced++;
+				}
+				else
+				{
+					measurement = new BodyMeasurement { Date = sourceMeasurement.Date, CreatedAt = ToUtc(sourceMeasurement.CreatedAt) };
+					measure.Measurements.Add(measurement);
+					created++;
+				}
+
+				measurement.Value = sourceMeasurement.Value;
+				measurement.Notes = string.IsNullOrWhiteSpace(sourceMeasurement.Notes) ? null : sourceMeasurement.Notes.Trim();
+			}
+		}
+
+		return (measuresCreated, created, replaced, skipped);
 	}
 
 	// Workout types are matched by name, ignoring case; a type that does not exist is created as in the file, and an

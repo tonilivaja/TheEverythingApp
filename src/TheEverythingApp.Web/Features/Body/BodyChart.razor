@@ -1,0 +1,151 @@
+@using System.Globalization
+
+@*
+	A line of measurements over time, drawn as SVG (no chart package), with the same CSS as the habit charts.
+	The x axis is time, so measurements weeks apart are drawn weeks apart. Each point after the first is green or
+	red by the change from the point before it and the measure's goal. The target is a dashed line.
+	Compact: a small line without labels, for the cards on the Body log page.
+*@
+@if (Measurements.Count == 0)
+{
+	<div class="@(Compact ? "body-chart-empty compact" : "body-chart-empty")">No measurements in this period.</div>
+}
+else
+{
+	var (low, high, step) = Scale();
+	<div class="@(Compact ? "body-chart compact" : "body-chart")">
+		<div class="chart-plot">
+			@if (!Compact)
+			{
+				@for (var tick = low; tick <= high + step / 2; tick += step)
+				{
+					<div class="chart-y" style="@($"top: {Pct(Y(tick, low, high))}")">@BodyText.Number((decimal)tick)</div>
+				}
+			}
+			<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+				@if (!Compact)
+				{
+					@for (var tick = low; tick <= high + step / 2; tick += step)
+					{
+						var y = Num(Y(tick, low, high));
+						<line class="chart-grid" x1="0" x2="1000" y1="@y" y2="@y" vector-effect="non-scaling-stroke" />
+					}
+				}
+
+				@if (Measure.TargetValue is { } target)
+				{
+					var y = Num(Y((double)target, low, high));
+					<line class="chart-goal" x1="0" x2="1000" y1="@y" y2="@y" vector-effect="non-scaling-stroke" />
+				}
+
+				<path class="chart-line" d="@LinePath(low, high)" vector-effect="non-scaling-stroke" />
+
+				@for (var i = 0; i < Measurements.Count; i++)
+				{
+					var m = Measurements[i];
+					var delta = i == 0 ? 0 : m.Value - Measurements[i - 1].Value;
+					<path class="@($"chart-dot {(i == 0 ? "" : BodyText.ChangeClass(Measure.Goal, delta))}")"
+						d="@($"M{Num(X(m.Date))} {Num(Y((double)m.Value, low, high))} l0 0")" vector-effect="non-scaling-stroke">
+						<title>@Hint(m, i == 0 ? null : delta)</title>
+					</path>
+				}
+			</svg>
+		</div>
+
+		@if (!Compact)
+		{
+			<div class="chart-x">
+				@foreach (var (fraction, text) in XLabels())
+				{
+					<span class="@(fraction == 0 ? "first" : fraction == 1 ? "last" : null)" style="@($"left: {Pct(fraction * 100)}")">@text</span>
+				}
+			</div>
+		}
+	</div>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public BodyMeasureResponse Measure { get; set; } = null!;
+
+	// The measurements of the period, oldest first.
+	[Parameter, EditorRequired]
+	public IReadOnlyList<BodyMeasurementResponse> Measurements { get; set; } = [];
+
+	// The first and the last day of the x axis.
+	[Parameter, EditorRequired]
+	public DateOnly From { get; set; }
+
+	[Parameter, EditorRequired]
+	public DateOnly To { get; set; }
+
+	[Parameter]
+	public bool Compact { get; set; }
+
+	// The lowest and highest value of the axis, and the step between grid lines (about 4 steps of 1, 2, 2.5 or 5
+	// times a power of ten). The axis does not start at 0, so a change of 1 kg on 80 kg is visible.
+	private (double Low, double High, double Step) Scale()
+	{
+		var values = Measurements.Select(m => (double)m.Value).ToList();
+		if (Measure.TargetValue is { } target)
+			values.Add((double)target);
+
+		var min = values.Min();
+		var max = values.Max();
+		if (max - min < 0.000001)
+		{
+			min -= 1;
+			max += 1;
+		}
+
+		var rough = (max - min) / 4;
+		var power = Math.Pow(10, Math.Floor(Math.Log10(rough)));
+		var step = new[] { 1, 2, 2.5, 5, 10 }.Select(f => f * power).First(s => s >= rough);
+		var low = Math.Floor(min / step) * step;
+		var high = Math.Ceiling(max / step) * step;
+		if (high - low < step * 1.5)
+			high = low + 2 * step;
+		return (low, high, step);
+	}
+
+	// A small margin at the top and bottom, so the points on the highest and lowest value are not cut.
+	private double Y(double value, double low, double high) =>
+		Compact ? 92 - (value - low) / (high - low) * 84 : 100 - (value - low) / (high - low) * 100;
+
+	private double X(DateOnly date)
+	{
+		var span = To.DayNumber - From.DayNumber;
+		return span <= 0 ? 500 : (date.DayNumber - From.DayNumber) * 1000.0 / span;
+	}
+
+	private string LinePath(double low, double high) =>
+		string.Join(" ", Measurements.Select((m, i) => $"{(i == 0 ? "M" : "L")}{Num(X(m.Date))} {Num(Y((double)m.Value, low, high))}"));
+
+	private string Hint(BodyMeasurementResponse m, decimal? delta) =>
+		$"{BodyText.Date(m.Date)}: {BodyText.Value(m.Value, Measure.Unit)}" +
+		(delta is { } d ? $" ({BodyText.Change(d, Measure.Unit)})" : "");
+
+	// Five dates evenly spread over the axis: "dd.MM." up to half a year, "MMM yyyy" for longer spans, where the
+	// first and the last label would otherwise show the same day and month.
+	private IEnumerable<(double Fraction, string Text)> XLabels()
+	{
+		var span = To.DayNumber - From.DayNumber;
+		if (span <= 0)
+		{
+			yield return (0.5, From.ToString("dd.MM.yyyy.", CultureInfo.InvariantCulture));
+			yield break;
+		}
+
+		var format = span > 183 ? "MMM yyyy" : "dd.MM.";
+		for (var i = 0; i <= 4; i++)
+		{
+			var date = From.AddDays((int)Math.Round(span * i / 4.0));
+			yield return (i / 4.0, date.ToString(format, CultureInfo.InvariantCulture));
+		}
+	}
+
+	// SVG coordinates and CSS percentages always with a decimal point, whatever the device language.
+	private static string Num(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+	private static string Pct(double value) => Num(value) + "%";
+}
