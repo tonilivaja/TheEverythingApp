@@ -90,7 +90,8 @@ Average and total are enough for now; no "number of days reaching a daily goal" 
 
 ### Rules
 
-- Weeks run Monday to Sunday. A week belongs to the month in which its Monday falls, including the days that are in the next month. Example: the week of Monday 2026-12-28 belongs to December, including 2027-01-01 to 2027-01-03; December 2026 starts with the week of Monday 2026-12-07, because 2026-12-01 to 2026-12-06 belong to November's last week
+- A month page shows the days 1 to the end of the month (changed 2026-12-22, owner's request; before, a week belonged to the month of its Monday, so December 2026 started on 2026-12-07). Weeks run Monday to Sunday, so the first and last week of a month can be shorter
+- A week split between two months is judged as the whole Monday to Sunday week, in both months, with the same result. Example: the week of Monday 2026-12-28 is shown in December (28 to 31) and in January (1 to 3), and both summary rows are for all 7 days. The goal is not scaled to the days shown, so the summary rows agree with the week streaks
 - Binary (changed 2026-12-22): each day is done (✓), not done (✗), or not filled in yet; both ✓ and ✗ are stored entries (`HabitEntry.IsDone`). The summary is the number of days done out of 7. A finished week with days not filled in shows how many are missing, like Quantified, unless the result is already certain
 - Quantified: the summary of a week is shown only when all 7 days have a value. Until then it shows how many days are missing. A day with nothing to report is entered as 0
 - The current week is neutral (no color). A Binary habit gets its color early when the days not filled in can no longer change the result: "at least" is green once the goal is reached and red once too many days are ✗; "at most" is red once the limit is exceeded and green once enough days are ✗
@@ -232,6 +233,9 @@ Track books — want to read, currently reading, finished.
 | To-dos in the export | Always all, archived included; the period applies only to habit entries; matched by title and creation time on import | Owner's decision 2026-12-22 |
 | Workouts | A separate feature (Training in the sidebar) with workout types; no sets, repetitions or weights; kinds Strength, Cardio, Mobility; a fixed list of 12 muscle groups | Owner's decision 2026-12-22. Before, training was a Binary habit with labels; old data is not converted |
 | Habit linked to workouts | At most one Binary habit, set on create, always first, not reorderable, no entries of its own: a day with a workout is done, a past day without one is not done | Owner's decision 2026-12-22, so the habit lists still show training |
+| Split weeks in the month view | Judged as the whole Monday to Sunday week, shown in both months | Owner's decision 2026-12-22. A goal scaled to the days shown (4 × 3/7) would be rounded arbitrarily and disagree with the week streaks |
+| Year view | One row per month; weeks on track for habits with a weekly goal, a week counting in the month of its Thursday; average per day for amounts | Owner's decision 2026-12-22 |
+| Workouts page period | This year by default; other periods can be chosen | Owner's decision 2026-12-22 |
 | Deleting a workout type | Not allowed while it has workouts; set it inactive instead | Keeps the history and the statistics |
 | Stats | Computed on the fly | Single user, max ~1500 entries per habit, Postgres handles it trivially |
 | TrackingType immutable after creation | Yes | Changing it would invalidate existing entries |

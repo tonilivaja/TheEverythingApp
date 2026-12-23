@@ -157,7 +157,8 @@ else
 }
 
 @code {
-	private readonly DateRange _range = new() { Preset = DateRangePreset.ThisMonth };
+	// This year by default; the other periods can be chosen.
+	private readonly DateRange _range = new() { Preset = DateRangePreset.ThisYear };
 	private int? _typeId;
 	private List<WorkoutTypeResponse> _types = [];
 	private WorkoutStatsResponse? _stats;

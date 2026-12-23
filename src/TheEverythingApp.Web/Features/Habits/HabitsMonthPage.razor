@@ -11,6 +11,7 @@
 
 <PageHeader Title="@MonthTitle" Subtitle="Tap a cell to log or change an entry.">
 	<Actions>
+		<MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Rounded.CalendarViewMonth" Href="@($"habits/year/{_year}")">Year view</MudButton>
 		<div class="segmented" role="group" aria-label="Month">
 			<a href="@MonthHref(-1)" aria-label="Previous month" title="Previous month"><MudIcon Icon="@Icons.Material.Rounded.ChevronLeft" /></a>
 			<a href="habits/month" class="@(IsCurrentMonth ? "current" : null)">Today</a>
@@ -55,10 +56,8 @@ else
 			<tbody>
 				@foreach (var weekStart in _weeks)
 				{
-					@for (var i = 0; i < 7; i++)
+					@foreach (var date in DaysOfWeekInMonth(weekStart))
 					{
-						var date = weekStart.AddDays(i);
-						var future = date > _today;
 						<tr class="@RowClass(date)">
 							<th class="day-col" scope="row">@DayLabel(date)</th>
 							@foreach (var habit in _habits)
@@ -71,12 +70,19 @@ else
 							}
 						</tr>
 					}
+					var split = MonthGrid.IsSplit(weekStart);
 					<tr class="summary-row">
-						<th class="day-col" scope="row">Week @MonthGrid.WeekNumber(weekStart)</th>
+						<th class="day-col" scope="row">
+							Week @MonthGrid.WeekNumber(weekStart)
+							@if (split)
+							{
+								<div class="week-range" title="The result is for the whole week, with the days of the other month">Whole week @MonthGrid.WeekRange(weekStart)</div>
+							}
+						</th>
 						@foreach (var habit in _habits)
 						{
 							var summary = MonthGrid.Summarize(habit, WeekEntries(habit, weekStart), weekStart, _today);
-							<td title="@summary.Hint">
+							<td title="@SummaryHint(summary, weekStart, split)">
 								@if (!string.IsNullOrEmpty(summary.Text))
 								{
 									<span class="@($"status status-{summary.State.ToString().ToLowerInvariant()}")">@summary.Text</span>
@@ -89,7 +95,7 @@ else
 		</table>
 	</div>
 	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
-		Done or not done habits: each tap changes the cell from empty to ✓, to ✗, and back to empty. A blue dot marks an entry with notes; the habit's details page shows them. A week belongs to the month of its Monday. A finished week shows its result when every day is filled in.
+		Done or not done habits: each tap changes the cell from empty to ✓, to ✗, and back to empty. A blue dot marks an entry with notes; the habit's details page shows them. The summary after each week is for the whole week, Monday to Sunday: a week that starts or ends in another month includes the days of that month. A finished week shows its result when every day is filled in.
 	</MudText>
 }
 
@@ -111,7 +117,7 @@ else
 	private DateOnly? _busyDate;
 	private bool _scrollToToday;
 
-	private bool IsCurrentMonth => (_year, _month) == MonthGrid.MonthOf(_today);
+	private bool IsCurrentMonth => (_year, _month) == (_today.Year, _today.Month);
 
 	private string MonthTitle => new DateTime(_year, _month, 1).ToString("MMMM yyyy", CultureInfo.CurrentCulture);
 
@@ -125,7 +131,7 @@ else
 		}
 		else
 		{
-			(_year, _month) = MonthGrid.MonthOf(_today);
+			(_year, _month) = (_today.Year, _today.Month);
 		}
 
 		_weeks = MonthGrid.WeekStarts(_year, _month);
@@ -196,23 +202,32 @@ else
 	private HabitEntryResponse? EntryFor(HabitResponse habit, DateOnly date) =>
 		_entries!.GetValueOrDefault((habit.Id, date));
 
+	// The days of the week that are in the shown month.
+	private IEnumerable<DateOnly> DaysOfWeekInMonth(DateOnly weekStart) =>
+		Enumerable.Range(0, 7).Select(weekStart.AddDays).Where(d => d.Month == _month);
+
+	private static string? SummaryHint(WeekSummary summary, DateOnly weekStart, bool split)
+	{
+		if (!split)
+			return summary.Hint;
+
+		var whole = $"Whole week {MonthGrid.WeekRange(weekStart)}";
+		return summary.Hint is null ? whole : $"{whole}: {summary.Hint}";
+	}
+
 	private List<HabitEntryResponse> WeekEntries(HabitResponse habit, DateOnly weekStart) =>
 		Enumerable.Range(0, 7)
 			.Select(i => EntryFor(habit, weekStart.AddDays(i)))
 			.OfType<HabitEntryResponse>()
 			.ToList();
 
-	private string DayLabel(DateOnly date) =>
-		date.Month == _month
-			? date.ToString("ddd d", CultureInfo.CurrentCulture)
-			: date.ToString("ddd dd.MM.", CultureInfo.CurrentCulture);
+	private static string DayLabel(DateOnly date) => date.ToString("ddd d", CultureInfo.CurrentCulture);
 
 	private string RowClass(DateOnly date) =>
 		string.Join(" ", new[]
 		{
 			date == _today ? "today" : null,
-			date > _today ? "future" : null,
-			date.Month != _month ? "other-month" : null
+			date > _today ? "future" : null
 		}.OfType<string>());
 
 	private string CellClass(HabitResponse habit, DateOnly date, HabitEntryResponse? entry)

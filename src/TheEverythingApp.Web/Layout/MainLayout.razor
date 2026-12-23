@@ -29,6 +29,7 @@
 				<MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.SpaceDashboard">Dashboard</MudNavLink>
 				<div class="app-nav-section">Habits</div>
 				<MudNavLink Href="habits/month" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.CalendarMonth">Month view</MudNavLink>
+				<MudNavLink Href="habits/year" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Rounded.CalendarViewMonth">Year view</MudNavLink>
 				@* Match="All": /habits/month must not highlight this link as well. *@
 				<MudNavLink Href="habits" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Checklist">Habits</MudNavLink>
 				<div class="app-nav-section">Training</div>
@@ -111,6 +112,8 @@
 			return [("Habits", null)];
 		if (path.StartsWith("habits/month"))
 			return [("Habits", "habits"), ("Month view", null)];
+		if (path.StartsWith("habits/year"))
+			return [("Habits", "habits"), ("Year view", null)];
 		if (path.StartsWith("habits/"))
 			return [("Habits", "habits"), ("Details", null)];
 		if (path == "workouts")

@@ -19,26 +19,27 @@ public record WeekSummary(string Text, SummaryState State, string? Hint = null);
 // The rules of the month view, as recorded in roadmap.md ("Habits month view").
 public static class MonthGrid
 {
-	// A week runs Monday to Sunday and belongs to the month in which its Monday falls.
+	// The Mondays of the weeks (Monday to Sunday) that have at least one day in the month. The month page shows
+	// only the days of the month, so the first and the last week can be shorter than 7 days.
 	public static IReadOnlyList<DateOnly> WeekStarts(int year, int month)
 	{
 		var first = new DateOnly(year, month, 1);
-		var monday = first.AddDays((7 + (int)DayOfWeek.Monday - (int)first.DayOfWeek) % 7);
+		var last = first.AddMonths(1).AddDays(-1);
 
 		var weeks = new List<DateOnly>();
-		for (var start = monday; start.Month == month; start = start.AddDays(7))
+		for (var start = MondayOf(first); start <= last; start = start.AddDays(7))
 			weeks.Add(start);
 		return weeks;
 	}
 
 	public static DateOnly MondayOf(DateOnly date) => HabitWeek.MondayOf(date);
 
-	// The month whose page shows this date.
-	public static (int Year, int Month) MonthOf(DateOnly date)
-	{
-		var monday = MondayOf(date);
-		return (monday.Year, monday.Month);
-	}
+	// True when the week starting on weekStart has days in another month.
+	public static bool IsSplit(DateOnly weekStart) => weekStart.Month != weekStart.AddDays(6).Month;
+
+	// For example "28.12. – 03.01.".
+	public static string WeekRange(DateOnly weekStart) =>
+		$"{weekStart.ToString("dd.MM.", CultureInfo.InvariantCulture)} – {weekStart.AddDays(6).ToString("dd.MM.", CultureInfo.InvariantCulture)}";
 
 	// The text and color of a week summary. The result itself comes from HabitWeek.Evaluate (Contracts),
 	// which the API uses for the week streaks as well.

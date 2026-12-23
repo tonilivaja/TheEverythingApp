@@ -159,6 +159,8 @@ TheEverythingApp.Web/
 │       ├── HabitsPage.razor       # /habits
 │       ├── HabitsMonthPage.razor  # /habits/month: the month table
 │       ├── MonthGrid.cs           # Month view rules: weeks of a month, week summaries and colors
+│       ├── HabitsYearPage.razor   # /habits/year: one row per month
+│       ├── YearGrid.cs            # Year view rules: weeks of a month (ISO), month results and totals
 │       ├── HabitDetailsPage.razor # /habits/{id}
 │       ├── HabitDialog.razor      # Create and edit
 │       ├── EntryDialog.razor      # Log, edit or delete an entry

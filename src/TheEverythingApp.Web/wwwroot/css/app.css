@@ -991,8 +991,37 @@ body {
 	color: var(--mud-palette-text-disabled);
 }
 
-.habit-grid tr.other-month th {
-	font-style: italic;
+/* "Whole week 28.12. – 03.01." under the week number of a week split between two months. */
+.habit-grid .week-range {
+	font-size: 0.6875rem;
+	font-weight: 400;
+	color: var(--mud-palette-text-secondary);
+}
+
+/* Year view: one row per month. */
+.year-grid th,
+.year-grid td {
+	height: 52px;
+}
+
+.year-grid .day-col a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.year-grid .year-cell {
+	cursor: pointer;
+}
+
+.year-grid .year-cell:hover {
+	box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs);
+}
+
+.year-grid .year-sub {
+	margin-top: 2px;
+	font-size: 0.6875rem;
+	font-weight: 400;
+	color: var(--mud-palette-text-secondary);
 }
 
 .habit-grid .summary-row th,

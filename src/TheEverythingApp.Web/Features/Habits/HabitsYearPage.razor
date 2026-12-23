@@ -1,0 +1,164 @@
+@page "/habits/year"
+@page "/habits/year/{Year:int}"
+@using System.Globalization
+@inject HabitsClient Habits
+
+<PageTitle>@_year</PageTitle>
+
+<PageHeader Title="@($"Year {_year}")" Subtitle="Each month at a glance. Tap a month to open it.">
+	<Actions>
+		<div class="segmented" role="group" aria-label="Year">
+			<a href="@($"habits/year/{_year - 1}")" aria-label="Previous year" title="Previous year"><MudIcon Icon="@Icons.Material.Rounded.ChevronLeft" /></a>
+			<a href="habits/year" class="@(_year == _today.Year ? "current" : null)">This year</a>
+			<a href="@($"habits/year/{_year + 1}")" aria-label="Next year" title="Next year"><MudIcon Icon="@Icons.Material.Rounded.ChevronRight" /></a>
+		</div>
+	</Actions>
+</PageHeader>
+
+@if (_loadError is not null)
+{
+	<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+	<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+}
+else if (_habits is null || _entries is null)
+{
+	<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_habits.Count == 0)
+{
+	<MudPaper Outlined="true" Class="empty-state">
+		<MudIcon Icon="@Icons.Material.Rounded.CalendarViewMonth" Size="Size.Large" Class="mud-text-secondary" />
+		<MudText Typo="Typo.h6">No habits to show</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Create one on the <MudLink Href="habits">Habits</MudLink> page.</MudText>
+	</MudPaper>
+}
+else
+{
+	<div class="habit-grid-wrap">
+		<table class="habit-grid year-grid">
+			<thead>
+				<tr>
+					<th class="day-col"></th>
+					@foreach (var habit in _habits)
+					{
+						<th title="@HabitText.Goal(habit)">
+							<a href="@($"habits/{habit.Id}")">@habit.Name</a>
+							<div class="goal">@MonthGrid.GoalShort(habit)</div>
+						</th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				@for (var month = 1; month <= 12; month++)
+				{
+					var m = month;
+					var future = new DateOnly(_year, m, 1) > _today;
+					<tr class="@RowClass(m)">
+						<th class="day-col" scope="row">
+							<a href="@($"habits/month/{_year}/{m}")">@CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(m)</a>
+						</th>
+						@foreach (var habit in _habits)
+						{
+							var cell = future ? YearCell.Empty : YearGrid.Month(habit, d => EntryFor(habit, d), _starts![habit.Id], _year, m, _today);
+							<td title="@cell.Hint" class="@(future ? null : "year-cell")" @onclick="() => OpenMonth(m, future)">
+								@Cell(cell)
+							</td>
+						}
+					</tr>
+				}
+				<tr class="summary-row">
+					<th class="day-col" scope="row">@_year</th>
+					@foreach (var habit in _habits)
+					{
+						var cell = YearGrid.Total(habit, d => EntryFor(habit, d), _starts![habit.Id], _year, _today);
+						<td title="@cell.Hint">@Cell(cell)</td>
+					}
+				</tr>
+			</tbody>
+		</table>
+	</div>
+	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
+		Habits with a weekly goal: weeks on track of the weeks in the month, and the days done below. A week counts in the month of its Thursday, so each week counts once.
+		Green when every week was on track, red when a week missed the goal. Amounts: the average per day, colored when every day of the month has a value.
+		Other done or not done habits: days done. The current month has no color.
+	</MudText>
+}
+
+@code {
+	[Parameter]
+	public int? Year { get; set; }
+
+	[Inject]
+	private NavigationManager Navigation { get; set; } = null!;
+
+	private int _year;
+	private DateOnly _today;
+	private List<HabitResponse>? _habits;
+	private Dictionary<(int HabitId, DateOnly Date), HabitEntryResponse>? _entries;
+	private Dictionary<int, DateOnly>? _starts;
+	private string? _loadError;
+
+	protected override async Task OnParametersSetAsync()
+	{
+		_today = LocalDate.Today;
+		_year = Year is >= 2000 and <= 2100 ? Year.Value : _today.Year;
+		await LoadAsync();
+	}
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		_habits = null;
+		_entries = null;
+
+		try
+		{
+			// The range is a little longer than a year, and the API returns at most 366 days per call.
+			var (from, to) = YearGrid.Range(_year);
+			var middle = new DateOnly(_year, 7, 1);
+
+			var habitsTask = Habits.GetAllAsync(includeInactive: true);
+			var firstHalfTask = Habits.GetAllEntriesAsync(from, middle.AddDays(-1));
+			var secondHalfTask = Habits.GetAllEntriesAsync(middle, to);
+			var habits = await habitsTask;
+			var entries = (await firstHalfTask).Concat(await secondHalfTask).ToList();
+
+			// Inactive habits only when they have entries in this year. The API returns the habits in the
+			// order set on the Habits page.
+			var habitIdsWithEntries = entries.Where(e => e.CompletedAt.Year == _year).Select(e => e.HabitId).ToHashSet();
+			_habits = habits.Where(h => h.IsActive || habitIdsWithEntries.Contains(h.Id)).ToList();
+			_entries = entries.ToDictionary(e => (e.HabitId, e.CompletedAt));
+			_starts = _habits.ToDictionary(h => h.Id, h => YearGrid.StartOf(h, entries.Where(e => e.HabitId == h.Id)));
+		}
+		catch (ApiException ex)
+		{
+			_loadError = ex.Message;
+		}
+	}
+
+	private HabitEntryResponse? EntryFor(HabitResponse habit, DateOnly date) =>
+		_entries!.GetValueOrDefault((habit.Id, date));
+
+	private string? RowClass(int month) =>
+		(_year, month) == (_today.Year, _today.Month) ? "today"
+		: new DateOnly(_year, month, 1) > _today ? "future"
+		: null;
+
+	private void OpenMonth(int month, bool future)
+	{
+		if (!future)
+			Navigation.NavigateTo($"habits/month/{_year}/{month}");
+	}
+
+	private static RenderFragment Cell(YearCell cell) => __builder =>
+	{
+		if (!string.IsNullOrEmpty(cell.Text))
+		{
+			<span class="@($"status status-{cell.State.ToString().ToLowerInvariant()}")">@cell.Text</span>
+		}
+		if (cell.Sub is not null)
+		{
+			<div class="year-sub">@cell.Sub</div>
+		}
+	};
+}

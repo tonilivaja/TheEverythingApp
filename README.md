@@ -70,17 +70,25 @@ You stay signed in for 60 days. After that, the app shows the sign-in page again
 
 The **Dashboard** (the first page after signing in) shows how many habits you have filled in today, how many are on track this week, the share of days in the last 7 days that met the goal (average of all habits), your best week streak, and a table of this week with every habit's ✓, ✗ or amount per day. Tap a day up to today to fill it in, the same as in the month view. **Month view** opens the month. Below the table, the dashboard lists your to-dos that are overdue or due in the next 3 days (see [To-do](#to-do)).
 
-Open **Month view** or **Habits** in the sidebar. All dates are the local date of the device you use, and are written as 22.12.2026., whatever the language of the browser.
+Open **Month view**, **Year view** or **Habits** in the sidebar. All dates are the local date of the device you use, and are written as 22.12.2026., whatever the language of the browser.
 
 **Month view** is a table like a spreadsheet: one row per day, one column per habit, and a summary row after every week.
 
-- A week runs Monday to Sunday and belongs to the month of its Monday. For example, December 2026 starts on Monday 7 December (1 to 6 December are in November), and its last week runs to Sunday 3 January 2027. ‹ and › switch months; **Today** goes back to the current month.
+- A month shows its own days, 1 to 31 (or 28, 29, 30). A week runs Monday to Sunday, so the first and last week of a month can be only a few days long. ‹ and › switch months; **Today** goes back to the current month.
+- **Weeks split between two months**: the summary is always for the whole week, Monday to Sunday, and is shown in both months. For example, the week of 28 December 2026 to 3 January 2027 has a summary row at the end of December and at the start of January, both with the result of all 7 days. The row says "Whole week 28.12. – 03.01.". The goal is not reduced for the shorter part.
 - **Tap a cell** to fill in a day. For a habit done or not done (without labels), each tap changes the cell: empty → ✓ (done) → ✗ (not done) → empty. For an amount or labels a dialog opens; the amount starts empty, and a habit with labels has a Done / Not done choice. Tap a filled cell to change or delete the entry. Days after today cannot be filled in.
 - For an amount, enter 0 on a day with nothing to report: the week's average is shown only when all 7 days have a value. Until then the summary says how many days are missing, and past days without a value show "–".
 - Mark every day of a done or not done habit with ✓ or ✗. A finished week with days left empty shows how many are missing instead of a color.
 - **Summary colors**: green when the goal is met, red when it is not. The current week has no color, except when the result is already certain: for example an "at least 4 days" goal is green after the 4th ✓ and red after the 4th ✗, and an "at most 2 days" limit is red after the 3rd ✓. A habit without a goal has no color. Hover over a summary cell for an explanation.
 - A small blue dot after a value means the entry has notes. Hover over the cell to read them, or open the habit's details page.
 - The table scrolls sideways on a phone; the day column and the habit names stay in place. The current month opens at today's row.
+
+**Year view** (sidebar, or the button in the month view) shows one row per month and one column per habit, with a total row for the year. ‹ and › switch years. Tap a month to open it.
+
+- A habit with a weekly goal shows how many weeks were on track, for example 3/4, and the days done below. A week counts in the month where its Thursday is, so every week counts once. A finished month is green when every week was on track and red when a week missed the goal.
+- An amount shows the average per day for the month, green or red when every day of the month has a value.
+- A done or not done habit without a goal shows the days done, for example 17/31.
+- The current month has no color. Months before a habit was created are empty.
 
 The **Habits** page is for creating and managing habits and shows streak statistics:
 
@@ -105,7 +113,7 @@ Open **Workouts** or **Workout types** in the sidebar, under Training.
 
 - **Workout types** are the workouts you do, for example "Gym push power". Each has a name (2 to 40 characters), a kind (Strength, Cardio or Mobility) and the muscle groups it trains (Chest, Shoulders, Biceps, Triceps, Forearms, Upper back, Lower back, Core, Glutes, Quadriceps, Hamstrings, Calves; optional). Create them with **New type**, on the Workout types page or in the Log workout dialog.
 - **Log a workout**: **Log workout**. Choose the date (up to today) and the type; the duration in minutes and notes (up to 500 characters) are optional. You can log several workouts on one day. Change or delete a workout with the menu (⋮) in the log.
-- **Statistics**: the Workouts page shows, for the chosen period (this week, last week, this month, …, or custom dates) and optionally one type: the number of workouts, days with a workout, the average per week, the total time, and the workouts by kind, by type and by muscle group. A workout counts for every muscle group of its type; if you change a type's muscle groups, the statistics of its past workouts change too.
+- **Statistics**: the Workouts page shows, for the chosen period (this year when the page opens; you can choose this week, last week, this month, …, or custom dates) and optionally one type: the number of workouts, days with a workout, the average per week, the total time, and the workouts by kind, by type and by muscle group. A workout counts for every muscle group of its type; if you change a type's muscle groups, the statistics of its past workouts change too.
 - **A type you no longer do**: edit it and turn off **Active**. It is then not offered for new workouts, and its workouts stay in the log and the statistics. A type with workouts cannot be deleted.
 - **Training in the habit lists**: create a Binary habit with **Filled in from workouts** turned on (only when creating, and only one habit). It is always first in the habit lists and on the dashboard, and cannot be moved. A day with a workout is done and shows the workout names in the month view; a past day without a workout counts as not done (a rest day). Today stays open until you log a workout. You cannot fill in its days by hand: checking its box, or tapping one of its cells, opens Log workout for that day. The weekly goal works as for other habits, for example at least 4 days per week.
 
