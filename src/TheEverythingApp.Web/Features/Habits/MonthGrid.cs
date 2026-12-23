@@ -96,6 +96,24 @@ public static class MonthGrid
 	public static bool HasGoal(HabitResponse habit) =>
 		habit.TrackingType == TrackingType.Quantified ? habit.TargetValue.HasValue : habit.WeeklyGoalDays.HasValue;
 
+	// The result of one day, shown as the color of the cell: Green when the day meets the goal's direction,
+	// Red when it does not, None without an entry, or for a Quantified habit without a target or a value.
+	// Binary: done is Green for "at least" habits and Red for "at most" habits, also without a weekly goal.
+	// Quantified: the value compared with the daily target.
+	public static SummaryState DayState(HabitResponse habit, HabitEntryResponse? entry)
+	{
+		if (entry is null)
+			return SummaryState.None;
+
+		var atMost = habit.GoalDirection == GoalDirection.AtMost;
+		if (habit.TrackingType == TrackingType.Binary)
+			return entry.IsDone != atMost ? SummaryState.Green : SummaryState.Red;
+
+		if (habit.TargetValue is not { } target || entry.ActualValue is not { } value)
+			return SummaryState.None;
+		return (atMost ? value <= target : value >= target) ? SummaryState.Green : SummaryState.Red;
+	}
+
 	// For example "≥ 10,000", "≤ 2,200 kcal" or "≥ 4/7". Empty when the habit has no goal.
 	public static string GoalShort(HabitResponse habit)
 	{

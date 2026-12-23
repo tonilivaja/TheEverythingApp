@@ -240,7 +240,7 @@ else
 		return string.Join(" ", new[]
 		{
 			"cell editable",
-			entry is not null && habit.TrackingType == TrackingType.Binary ? (entry.IsDone ? "done" : "not-done") : null,
+			MonthGrid.DayState(habit, entry) switch { SummaryState.Green => "good", SummaryState.Red => "bad", _ => null },
 			missingValue ? "missing" : null,
 			string.IsNullOrEmpty(entry?.Notes) ? null : "has-note",
 			_busyHabitId == habit.Id && _busyDate == date ? "busy" : null

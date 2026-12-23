@@ -434,14 +434,25 @@ body {
 	font-size: 0.9375rem;
 }
 
-.mark-done {
+/* good and bad: the day met the goal or not (MonthGrid.DayState), by the habit's goal direction. */
+.mark.good {
 	color: var(--mud-palette-success);
 	background: color-mix(in srgb, var(--mud-palette-success) 14%, transparent);
 }
 
-.mark-not-done {
+.mark.bad {
 	color: var(--mud-palette-error);
 	background: color-mix(in srgb, var(--mud-palette-error) 12%, transparent);
+}
+
+.mark-value.good {
+	color: var(--mud-palette-success);
+	font-weight: 600;
+}
+
+.mark-value.bad {
+	color: var(--mud-palette-error);
+	font-weight: 600;
 }
 
 .mark-missing {
@@ -505,6 +516,26 @@ body {
 	font-weight: 500;
 	letter-spacing: 0;
 	color: var(--mud-palette-text-secondary);
+}
+
+/* The to-do numbers on the dashboard link to the To-do page. */
+a.kpi-link {
+	display: block;
+	color: inherit;
+	text-decoration: none;
+	transition: border-color 0.15s;
+}
+
+a.kpi-link:hover {
+	border-color: var(--mud-palette-text-secondary);
+}
+
+.kpi-value.overdue {
+	color: var(--mud-palette-error);
+}
+
+.kpi-value.due-today {
+	color: var(--mud-palette-warning);
 }
 
 .kpi-note {
@@ -897,12 +928,15 @@ body {
 	box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs);
 }
 
-.habit-grid .cell.done {
+/* The day met the goal or not (MonthGrid.DayState): ✓, ✗, labels and amounts in green or red. */
+.habit-grid .cell.good {
 	color: var(--mud-palette-success);
+	font-weight: 600;
 }
 
-.habit-grid .cell.not-done {
+.habit-grid .cell.bad {
 	color: var(--mud-palette-error);
+	font-weight: 600;
 }
 
 /* The check icon must not make its row taller than rows with text. */

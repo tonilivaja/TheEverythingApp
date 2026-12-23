@@ -106,7 +106,7 @@ else
 <div class="section-header mt-8">
 	<div>
 		<MudText Typo="Typo.h6">To-do</MudText>
-		<MudText Typo="Typo.body2" Class="mud-text-secondary">Overdue and due in the next @ReminderDays days</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Open to-dos by deadline; the list shows the ones overdue or due in the next @ReminderDays days</MudText>
 	</div>
 	<MudButton Href="todos" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@Icons.Material.Rounded.ArrowForward">All to-dos</MudButton>
 </div>
@@ -120,27 +120,56 @@ else if (_dueTodos is null)
 {
 	<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-else if (_dueTodos.Count == 0)
-{
-	<MudPaper Outlined="true" Class="todo-empty">
-		<MudIcon Icon="@Icons.Material.Rounded.TaskAlt" Size="Size.Small" Class="mud-text-secondary" />
-		<MudText Typo="Typo.body2" Class="mud-text-secondary">
-			Nothing is due in the next @ReminderDays days.@(_otherOpenTodos > 0 ? $" {_otherOpenTodos} other open {(_otherOpenTodos == 1 ? "to-do" : "to-dos")}." : "")
-		</MudText>
-	</MudPaper>
-}
 else
 {
-	<MudPaper Outlined="true" Class="todo-group">
-		@foreach (var todo in _dueTodos)
-		{
-			<TodoRow Todo="todo" Today="_today" Busy="_busyTodoId == todo.Id" OnToggle="CompleteTodoAsync" OnOpen="EditTodoAsync" ShowNotes="false" />
-		}
-		@if (_otherOpenTodos > 0)
-		{
-			<a class="todo-more" href="todos">@_otherOpenTodos more open @(_otherOpenTodos == 1 ? "to-do" : "to-dos") with a later deadline or none</a>
-		}
-	</MudPaper>
+	@if (_todoCounts.Open > 0)
+	{
+		<div class="kpi-grid mb-4">
+			<a class="kpi kpi-link" href="todos">
+				<div class="kpi-label">Overdue</div>
+				<div class="@(_todoCounts.Overdue > 0 ? "kpi-value overdue" : "kpi-value")">@_todoCounts.Overdue</div>
+				<div class="kpi-note">@(_todoCounts.OldestOverdue is { } oldest ? $"Oldest: {TodoText.Date(oldest)}" : "Nothing overdue")</div>
+			</a>
+			<a class="kpi kpi-link" href="todos">
+				<div class="kpi-label">Due today</div>
+				<div class="@(_todoCounts.Today > 0 ? "kpi-value due-today" : "kpi-value")">@_todoCounts.Today</div>
+				<div class="kpi-note">@(_todoCounts.Today == 0 ? "Nothing due today" : $"{_todoCounts.HighToday} high priority")</div>
+			</a>
+			<a class="kpi kpi-link" href="todos">
+				<div class="kpi-label">Next 7 days</div>
+				<div class="kpi-value">@_todoCounts.NextWeek</div>
+				<div class="kpi-note">@(_todoCounts.NextDue is { } next ? $"Next: {TodoText.Date(next)}" : "Nothing due")</div>
+			</a>
+			<a class="kpi kpi-link" href="todos">
+				<div class="kpi-label">High priority</div>
+				<div class="kpi-value">@_todoCounts.High<span class="kpi-of"> / @_todoCounts.Open open</span></div>
+				<div class="kpi-note">@(_todoCounts.NoDeadline == 0 ? "All have a deadline" : $"{_todoCounts.NoDeadline} without a deadline")</div>
+			</a>
+		</div>
+	}
+
+	@if (_dueTodos.Count == 0)
+	{
+		<MudPaper Outlined="true" Class="todo-empty">
+			<MudIcon Icon="@Icons.Material.Rounded.TaskAlt" Size="Size.Small" Class="mud-text-secondary" />
+			<MudText Typo="Typo.body2" Class="mud-text-secondary">
+				Nothing is due in the next @ReminderDays days.@(_otherOpenTodos > 0 ? $" {_otherOpenTodos} other open {(_otherOpenTodos == 1 ? "to-do" : "to-dos")}." : "")
+			</MudText>
+		</MudPaper>
+	}
+	else
+	{
+		<MudPaper Outlined="true" Class="todo-group">
+			@foreach (var todo in _dueTodos)
+			{
+				<TodoRow Todo="todo" Today="_today" Busy="_busyTodoId == todo.Id" OnToggle="CompleteTodoAsync" OnOpen="EditTodoAsync" ShowNotes="false" />
+			}
+			@if (_otherOpenTodos > 0)
+			{
+				<a class="todo-more" href="todos">@_otherOpenTodos more open @(_otherOpenTodos == 1 ? "to-do" : "to-dos") with a later deadline or none</a>
+			}
+		</MudPaper>
+	}
 }
 
 @code {
@@ -149,6 +178,7 @@ else
 
 	private List<TodoResponse>? _dueTodos;
 	private int _otherOpenTodos;
+	private TodoCounts _todoCounts = new(0, null, 0, 0, 0, null, 0, 0, 0);
 	private string? _todoError;
 	private int? _busyTodoId;
 
@@ -182,11 +212,32 @@ else
 			// Earliest deadline first, so overdue to-dos are at the top; high priority first on the same day.
 			_dueTodos = due.OrderBy(t => t.DueDate).ThenByDescending(t => t.Priority).ThenBy(t => t.CreatedAt).ToList();
 			_otherOpenTodos = open.Count - due.Count;
+			_todoCounts = Count(open, today);
 		}
 		catch (ApiException ex)
 		{
 			_todoError = ex.Message;
 		}
+	}
+
+	// The numbers above the to-do list. "Next 7 days" is tomorrow to a week from today, the same as the group on the To-do page.
+	private sealed record TodoCounts(int Overdue, DateOnly? OldestOverdue, int Today, int HighToday, int NextWeek, DateOnly? NextDue, int High, int NoDeadline, int Open);
+
+	private static TodoCounts Count(List<TodoResponse> open, DateOnly today)
+	{
+		var overdue = open.Where(t => t.DueDate < today).ToList();
+		var dueToday = open.Where(t => t.DueDate == today).ToList();
+		var nextWeek = open.Where(t => t.DueDate > today && t.DueDate <= today.AddDays(7)).ToList();
+		return new TodoCounts(
+			overdue.Count,
+			overdue.Min(t => t.DueDate),
+			dueToday.Count,
+			dueToday.Count(t => t.Priority == TodoPriority.High),
+			nextWeek.Count,
+			nextWeek.Min(t => t.DueDate),
+			open.Count(t => t.Priority == TodoPriority.High),
+			open.Count(t => t.DueDate is null),
+			open.Count);
 	}
 
 	private async Task CompleteTodoAsync(TodoResponse todo)
@@ -293,6 +344,10 @@ else
 			.OfType<HabitEntryResponse>()
 			.ToList();
 
+	// Green or red by the habit's goal direction (MonthGrid.DayState): a ✓ of an "at most" habit is red.
+	private static string StateClass(HabitResponse habit, HabitEntryResponse entry) =>
+		MonthGrid.DayState(habit, entry) switch { SummaryState.Green => "good", SummaryState.Red => "bad", _ => "" };
+
 	// ✓ or ✗ for Binary habits, the amount for Quantified ones, "–" for a past day without an entry.
 	private RenderFragment DayMark(HabitResponse habit, DateOnly day) => __builder =>
 	{
@@ -306,15 +361,15 @@ else
 		}
 		else if (habit.TrackingType == TrackingType.Quantified)
 		{
-			<span class="mark-value">@(entry.ActualValue is { } value ? MonthGrid.Number(value) : "–")</span>
+			<span class="@($"mark-value {StateClass(habit, entry)}")">@(entry.ActualValue is { } value ? MonthGrid.Number(value) : "–")</span>
 		}
 		else if (entry.IsDone)
 		{
-			<span class="mark mark-done" title="Done"><MudIcon Icon="@Icons.Material.Rounded.Check" Size="Size.Small" /></span>
+			<span class="@($"mark {StateClass(habit, entry)}")" title="Done"><MudIcon Icon="@Icons.Material.Rounded.Check" Size="Size.Small" /></span>
 		}
 		else
 		{
-			<span class="mark mark-not-done" title="Not done"><MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" /></span>
+			<span class="@($"mark {StateClass(habit, entry)}")" title="Not done"><MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" /></span>
 		}
 	};
 }

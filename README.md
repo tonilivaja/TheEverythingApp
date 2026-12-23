@@ -68,7 +68,7 @@ You stay signed in for 60 days. After that, the app shows the sign-in page again
 
 ### Habits
 
-The **Dashboard** (the first page after signing in) shows how many habits you have filled in today, how many are on track this week, the share of days in the last 7 days that met the goal (average of all habits), your best week streak, and a table of this week with every habit's ✓, ✗ or amount per day. Tap a day up to today to fill it in, the same as in the month view. **Month view** opens the month. Below the table, the dashboard lists your to-dos that are overdue or due in the next 3 days (see [To-do](#to-do)).
+The **Dashboard** (the first page after signing in) shows how many habits you have filled in today, how many are on track this week, the share of days in the last 7 days that met the goal (average of all habits), your best week streak, and a table of this week with every habit's ✓, ✗ or amount per day. Tap a day up to today to fill it in, the same as in the month view. **Month view** opens the month. Below the table, the dashboard shows four numbers about your open to-dos: overdue, due today, due in the next 7 days, and high priority. Tap one to open the To-do page. Below the numbers it lists your to-dos that are overdue or due in the next 3 days (see [To-do](#to-do)).
 
 Open **Month view**, **Year view** or **Habits** in the sidebar. All dates are the local date of the device you use, and are written as 22.12.2026., whatever the language of the browser.
 
@@ -79,6 +79,7 @@ Open **Month view**, **Year view** or **Habits** in the sidebar. All dates are t
 - **Tap a cell** to fill in a day. For a habit done or not done (without labels), each tap changes the cell: empty → ✓ (done) → ✗ (not done) → empty. For an amount or labels a dialog opens; the amount starts empty, and a habit with labels has a Done / Not done choice. Tap a filled cell to change or delete the entry. Days after today cannot be filled in.
 - For an amount, enter 0 on a day with nothing to report: the week's average is shown only when all 7 days have a value. Until then the summary says how many days are missing, and past days without a value show "–".
 - Mark every day of a done or not done habit with ✓ or ✗. A finished week with days left empty shows how many are missing instead of a color.
+- **Day colors**: each filled-in day is green when it meets the goal and red when it does not, on the dashboard as well. An amount is compared with the daily target, for example 2,500 kcal is red for "at most 2,200 kcal". For an "at most" habit, a ✓ is red and a ✗ is green. An amount without a target has no color.
 - **Summary colors**: green when the goal is met, red when it is not. The current week has no color, except when the result is already certain: for example an "at least 4 days" goal is green after the 4th ✓ and red after the 4th ✗, and an "at most 2 days" limit is red after the 3rd ✓. A habit without a goal has no color. Hover over a summary cell for an explanation.
 - A small blue dot after a value means the entry has notes. Hover over the cell to read them, or open the habit's details page.
 - The table scrolls sideways on a phone; the day column and the habit names stay in place. The current month opens at today's row.
