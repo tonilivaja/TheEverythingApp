@@ -64,6 +64,8 @@ else
 		Goal met: the share of days that met the goal, counted from the day the habit was created; today counts once it is filled in.
 	</MudText>
 
+	<HabitCharts Habit="_habit" />
+
 	<div class="section-header">
 		<MudText Typo="Typo.h6">History</MudText>
 		<div class="d-flex flex-wrap align-center gap-2">
@@ -120,6 +122,8 @@ else
 				<MudTd Style="text-align: right">
 					@if (!_habit.LinkedToWorkouts)
 					{
+						<MudIconButton Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" OnClick="() => EditEntryAsync(context)"
+							aria-label="Edit entry" title="Edit entry" />
 						<MudIconButton Icon="@Icons.Material.Rounded.Delete" Size="Size.Small" OnClick="() => DeleteEntryAsync(context)"
 							aria-label="Delete entry" title="Delete entry" />
 					}
@@ -133,7 +137,7 @@ else
 			}
 			else
 			{
-				<text>@_entries.Count @(_entries.Count == 1 ? "entry" : "entries"). To change an entry, tap its cell in the <a href="habits/month">month view</a>.</text>
+				<text>@_entries.Count @(_entries.Count == 1 ? "entry" : "entries"). Edit changes the entry and its notes; in the <a href="habits/month">month view</a>, press and hold a cell for the same.</text>
 			}
 		</MudText>
 	}
@@ -254,6 +258,19 @@ else
 		{
 			Snackbar.Add(ex.Message, Severity.Error);
 		}
+	}
+
+	private async Task EditEntryAsync(HabitEntryResponse entry)
+	{
+		var parameters = new DialogParameters<EntryDialog>
+		{
+			{ x => x.Habit, _habit! },
+			{ x => x.Entry, entry },
+			{ x => x.PrefillTarget, false }
+		};
+		var dialog = await Dialogs.ShowAsync<EntryDialog>($"{_habit!.Name}: {HabitText.Date(entry.CompletedAt)}", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
 	}
 
 	private async Task DeleteEntryAsync(HabitEntryResponse entry)

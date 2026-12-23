@@ -920,8 +920,13 @@ a.kpi-link:hover {
 	vertical-align: bottom;
 }
 
-.habit-grid .cell.editable {
+/* Press and hold opens the entry dialog: no text selection or iPhone callout on a long touch. */
+.habit-grid .cell.editable,
+.week-table .day-cell.editable {
 	cursor: pointer;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
 }
 
 .habit-grid .cell.editable:hover {
@@ -952,6 +957,129 @@ a.kpi-link:hover {
 
 .habit-grid .cell.busy {
 	opacity: 0.4;
+}
+
+/* Habit details page: the charts (HabitCharts.razor). The SVG is stretched to the plot (preserveAspectRatio="none"),
+   so lines keep their width with vector-effect, and the labels are HTML placed by percentage. */
+.chart {
+	padding: 16px 16px 8px 8px;
+	border-radius: 8px !important;
+}
+
+.chart-plot {
+	position: relative;
+	height: 200px;
+	margin-left: 48px;
+}
+
+.chart-plot svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+.chart-y {
+	position: absolute;
+	right: calc(100% + 8px);
+	transform: translateY(-50%);
+	font-size: 0.6875rem;
+	color: var(--mud-palette-text-secondary);
+	white-space: nowrap;
+}
+
+.chart-grid {
+	stroke: var(--mud-palette-lines-default);
+	stroke-width: 1;
+}
+
+.chart-goal {
+	stroke: var(--mud-palette-text-secondary);
+	stroke-width: 1.5;
+	stroke-dasharray: 5 4;
+}
+
+.chart-line {
+	fill: none;
+	stroke: var(--mud-palette-text-disabled);
+	stroke-width: 1.5;
+	stroke-linejoin: round;
+}
+
+.chart-dot {
+	stroke-width: 6;
+	stroke-linecap: round;
+	stroke: var(--mud-palette-text-secondary);
+}
+
+.chart-dot.good { stroke: var(--mud-palette-success); }
+.chart-dot.bad { stroke: var(--mud-palette-error); }
+
+.chart-bar { fill: var(--mud-palette-text-disabled); }
+.chart-bar.good { fill: var(--mud-palette-success); }
+.chart-bar.bad { fill: var(--mud-palette-error); }
+.chart-bar.open { fill: var(--mud-palette-lines-inputs); }
+
+/* One cell per week under the plot, the same width as the week's days or bar. */
+.chart-strip {
+	display: flex;
+	gap: 2px;
+	height: 6px;
+	margin: 8px 0 0 48px;
+}
+
+.chart-strip > div {
+	flex: 1;
+	border-radius: 2px;
+	background: var(--mud-palette-lines-default);
+}
+
+.chart-strip > .good { background: var(--mud-palette-success); }
+.chart-strip > .bad { background: var(--mud-palette-error); }
+.chart-strip > .open { background: var(--mud-palette-lines-inputs); }
+
+.chart-x {
+	position: relative;
+	height: 22px;
+	margin-left: 48px;
+}
+
+.chart-x span {
+	position: absolute;
+	top: 6px;
+	transform: translateX(-50%);
+	font-size: 0.6875rem;
+	color: var(--mud-palette-text-secondary);
+	white-space: nowrap;
+}
+
+/* The period choice is made of buttons, not links. */
+.segmented button {
+	display: inline-flex;
+	align-items: center;
+	height: 32px;
+	padding: 0 12px;
+	border: 0;
+	background: none;
+	color: var(--mud-palette-text-primary);
+	font: inherit;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.segmented button + button {
+	border-left: 1px solid var(--mud-palette-lines-inputs);
+}
+
+.segmented button:hover {
+	background: var(--mud-palette-background-gray);
+}
+
+.segmented button.current {
+	background: var(--mud-palette-background-gray);
+	font-weight: 600;
 }
 
 /* Settings: one card per section, the description on the left and the controls on the right (stacked on phones). */

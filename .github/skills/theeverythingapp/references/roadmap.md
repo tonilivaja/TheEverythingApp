@@ -118,9 +118,8 @@ Agreed with the owner on 2026-12-22. The hosting decisions are in [Frontend (Bla
 
 Recorded 2026-12-22; the owner chose to do them after the items above.
 
-- **Charts** (MudBlazor has charts built in, so no new package): a line chart of the values over time for Quantified habits (weight, calories, steps), and a strip of week results (on track, missed, open) per habit
 - **New feature domains** from the list below. Body Log is the smallest and fits the calorie and steps habits. Supplements overlaps with a Binary habit with labels (the owner tracks supplements that way); decide whether it is still needed and how it would differ
-- **Notes on done or not done habits**: a tap on such a cell in the month view or on the dashboard changes it at once, so notes for these habits can only be added with Log entry on the Habits page, and are read on the details page
+- Done 2026-12-23: charts on the habit details page, and notes on done or not done days (press and hold a cell, or Edit in the history); see [features.md](./features.md#habits-pages)
 
 ## Planned Feature Domains
 
@@ -236,6 +235,8 @@ Track books — want to read, currently reading, finished.
 | Split weeks in the month view | Judged as the whole Monday to Sunday week, shown in both months | Owner's decision 2026-12-22. A goal scaled to the days shown (4 × 3/7) would be rounded arbitrarily and disagree with the week streaks |
 | Year view | One row per month; weeks on track for habits with a weekly goal, a week counting in the month of its Thursday; average per day for amounts | Owner's decision 2026-12-22 |
 | Workouts page period | This year by default; other periods can be chosen | Owner's decision 2026-12-22 |
+| Charts | Drawn as SVG by `HabitCharts.razor`, not with `MudChart` | Decided 2026-12-23. The MudBlazor 9 chart API cannot color single points by the day's result or draw a dashed target line; the component is about 300 lines and needs no package |
+| Notes on ✓ and ✗ days | Press and hold (500 ms) or right-click a cell opens the entry dialog; a tap still changes the cell at once | Owner's request 2026-12-23. The time is measured between `pointerdown` and `click`, because iPhone Safari sends no `contextmenu` event |
 | Deleting a workout type | Not allowed while it has workouts; set it inactive instead | Keeps the history and the statistics |
 | Stats | Computed on the fly | Single user, max ~1500 entries per habit, Postgres handles it trivially |
 | TrackingType immutable after creation | Yes | Changing it would invalidate existing entries |

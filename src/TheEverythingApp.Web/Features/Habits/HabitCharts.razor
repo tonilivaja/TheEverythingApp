@@ -1,0 +1,322 @@
+@using System.Globalization
+@inject HabitsClient Habits
+
+@*
+	The charts on the habit details page, drawn as SVG (no chart package).
+	Quantified: the daily values (weekly averages for 12 months) with the target as a dashed line.
+	Binary: the days done per week with the weekly goal as a dashed line.
+	Points, bars and the week strip are green or red by the same rules as the month view.
+	Loads its own entries for the chosen period; it loads again when the Habit parameter changes.
+*@
+<div class="section-header">
+	<div>
+		<MudText Typo="Typo.h6">Charts</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">@Subtitle</MudText>
+	</div>
+	<div class="segmented" role="group" aria-label="Period">
+		@foreach (var weeks in Periods)
+		{
+			<button type="button" class="@(weeks == _weeks ? "current" : null)" @onclick="() => SetPeriodAsync(weeks)">@PeriodName(weeks)</button>
+		}
+	</div>
+</div>
+
+@if (_error is not null)
+{
+	<MudAlert Severity="Severity.Error" Class="mb-6">@_error</MudAlert>
+}
+else if (_entries is null)
+{
+	<MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-6" />
+}
+else
+{
+	var points = Points();
+	var (max, step) = Scale(points.Select(p => p.Value).Append(GoalLine).OfType<double>());
+	var slot = 1000.0 / points.Count;
+
+	<MudPaper Outlined="true" Class="chart mb-2">
+		<div class="chart-plot">
+			@for (var tick = 0.0; tick <= max + step / 2; tick += step)
+			{
+				<div class="chart-y" style="@($"top: {Pct(100 - tick / max * 100)}")">@MonthGrid.Number((decimal)tick)</div>
+			}
+			<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+				@for (var tick = 0.0; tick <= max + step / 2; tick += step)
+				{
+					var y = Num(100 - tick / max * 100);
+					<line class="chart-grid" x1="0" x2="1000" y1="@y" y2="@y" vector-effect="non-scaling-stroke" />
+				}
+
+				@if (IsBars)
+				{
+					@for (var i = 0; i < points.Count; i++)
+					{
+						if (points[i].Value is not { } value)
+							continue;
+						var height = Math.Max(value / max * 100, value == 0 ? 0 : 0.8);
+						<rect class="@($"chart-bar {StateClass(points[i].State)}")" x="@Num(i * slot + slot * 0.2)" width="@Num(slot * 0.6)"
+							y="@Num(100 - height)" height="@Num(height)">
+							<title>@points[i].Hint</title>
+						</rect>
+					}
+				}
+				else
+				{
+					<path class="chart-line" d="@LinePath(points, slot, max)" vector-effect="non-scaling-stroke" />
+				}
+
+				@if (GoalLine is { } goal)
+				{
+					var y = Num(100 - goal / max * 100);
+					<line class="chart-goal" x1="0" x2="1000" y1="@y" y2="@y" vector-effect="non-scaling-stroke" />
+				}
+
+				@if (!IsBars)
+				{
+					@for (var i = 0; i < points.Count; i++)
+					{
+						if (points[i].Value is not { } value)
+							continue;
+						<path class="@($"chart-dot {StateClass(points[i].State)}")" d="@($"M{Num(i * slot + slot / 2)} {Num(100 - value / max * 100)} l0 0")"
+							vector-effect="non-scaling-stroke">
+							<title>@points[i].Hint</title>
+						</path>
+					}
+				}
+			</svg>
+		</div>
+
+		@if (MonthGrid.HasGoal(Habit))
+		{
+			<div class="chart-strip" aria-label="Week results">
+				@foreach (var week in _summaries)
+				{
+					<div class="@StateClass(week.Summary.State)" title="@($"Week {MonthGrid.WeekNumber(week.Start)}: {WeekHint(week.Summary)}")"></div>
+				}
+			</div>
+		}
+
+		<div class="chart-x">
+			@foreach (var (index, text) in XLabels(points.Count))
+			{
+				<span style="@($"left: {Pct((index + 0.5) * 100 / points.Count)}")">@text</span>
+			}
+		</div>
+	</MudPaper>
+	<MudText Typo="Typo.caption" Class="d-block mb-6 mud-text-secondary">@Totals()</MudText>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public HabitResponse Habit { get; set; } = null!;
+
+	// The periods in whole weeks, Monday to Sunday, the last one the current week.
+	private static readonly int[] Periods = [4, 13, 52];
+
+	// One point: a day, or a week (bars, and the 12-month line). Value null: nothing to draw.
+	private record ChartPoint(DateOnly Date, double? Value, SummaryState State, string Hint);
+
+	private record WeekResultItem(DateOnly Start, WeekSummary Summary);
+
+	private HabitResponse? _loadedFor;
+	private int _weeks = 13;
+	private DateOnly _today;
+	private DateOnly _start;
+	private Dictionary<DateOnly, HabitEntryResponse>? _entries;
+	private List<WeekResultItem> _summaries = [];
+	private string? _error;
+
+	private bool IsBars => Habit.TrackingType == TrackingType.Binary;
+
+	// The 12-month line shows weekly averages; 365 daily points are too dense on a phone.
+	private bool Weekly => IsBars || _weeks > 13;
+
+	private double? GoalLine => IsBars ? Habit.WeeklyGoalDays : (double?)Habit.TargetValue;
+
+	private string Subtitle => IsBars
+		? $"Days done per week{(Habit.WeeklyGoalDays.HasValue ? ", the dashed line is the goal" : "")}"
+		: $"{(Weekly ? "Average per week" : "Value per day")}{(Habit.TargetValue.HasValue ? ", the dashed line is the target" : "")}";
+
+	private static string PeriodName(int weeks) => weeks switch { 4 => "4 weeks", 13 => "3 months", _ => "12 months" };
+
+	protected override async Task OnParametersSetAsync()
+	{
+		if (ReferenceEquals(_loadedFor, Habit))
+			return;
+		_loadedFor = Habit;
+		await LoadAsync();
+	}
+
+	private async Task SetPeriodAsync(int weeks)
+	{
+		_weeks = weeks;
+		await LoadAsync();
+	}
+
+	private async Task LoadAsync()
+	{
+		_error = null;
+		_entries = null;
+		_today = LocalDate.Today;
+		_start = MonthGrid.MondayOf(_today).AddDays(-7 * (_weeks - 1));
+
+		try
+		{
+			var entries = await Habits.GetEntriesAsync(Habit.Id, _start, _today);
+			_entries = entries.ToDictionary(e => e.CompletedAt);
+			_summaries = Enumerable.Range(0, _weeks)
+				.Select(w => _start.AddDays(7 * w))
+				.Select(start => new WeekResultItem(start, MonthGrid.Summarize(Habit, WeekEntries(start), start, _today)))
+				.ToList();
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+	}
+
+	private List<HabitEntryResponse> WeekEntries(DateOnly weekStart) =>
+		Enumerable.Range(0, 7)
+			.Select(i => _entries!.GetValueOrDefault(weekStart.AddDays(i)))
+			.OfType<HabitEntryResponse>()
+			.ToList();
+
+	private List<ChartPoint> Points()
+	{
+		if (!Weekly)
+		{
+			return Enumerable.Range(0, _weeks * 7)
+				.Select(i => _start.AddDays(i))
+				.Select(day =>
+				{
+					var entry = _entries!.GetValueOrDefault(day);
+					var value = (double?)entry?.ActualValue;
+					var hint = value is null ? "" : $"{HabitText.Date(day)}: {HabitText.Value(entry!.ActualValue, Habit)}";
+					return new ChartPoint(day, value, MonthGrid.DayState(Habit, entry), hint);
+				})
+				.ToList();
+		}
+
+		return _summaries.Select(week =>
+		{
+			var entries = WeekEntries(week.Start);
+			var label = $"Week {MonthGrid.WeekNumber(week.Start)} ({HabitText.Date(week.Start)})";
+			if (week.Start > _today)
+				return new ChartPoint(week.Start, null, SummaryState.None, "");
+
+			if (IsBars)
+			{
+				var done = entries.Count(e => e.IsDone);
+				return new ChartPoint(week.Start, done, week.Summary.State, $"{label}: {done} {(done == 1 ? "day" : "days")} done");
+			}
+
+			var values = entries.Where(e => e.ActualValue.HasValue).Select(e => (double)e.ActualValue!.Value).ToList();
+			if (values.Count == 0)
+				return new ChartPoint(week.Start, null, SummaryState.None, "");
+			var average = values.Average();
+			return new ChartPoint(week.Start, average, week.Summary.State,
+				$"{label}: average {MonthGrid.Average((decimal)average)} of {values.Count} {(values.Count == 1 ? "day" : "days")}");
+		}).ToList();
+	}
+
+	// The top of the scale and the step between grid lines: about 4 steps of 1, 2, 2.5 or 5 times a power of ten.
+	private (double Max, double Step) Scale(IEnumerable<double> values)
+	{
+		if (IsBars)
+			return (7, 1);
+
+		var top = values.DefaultIfEmpty(0).Max();
+		if (top <= 0)
+			return (1, 0.25);
+
+		var rough = top * 1.1 / 4;
+		var power = Math.Pow(10, Math.Floor(Math.Log10(rough)));
+		var step = new[] { 1, 2, 2.5, 5, 10 }.Select(f => f * power).First(s => s >= rough);
+		return (Math.Ceiling(top * 1.1 / step) * step, step);
+	}
+
+	// The line is broken where a day or week has no value.
+	private static string LinePath(List<ChartPoint> points, double slot, double max)
+	{
+		var path = new System.Text.StringBuilder();
+		var drawing = false;
+		for (var i = 0; i < points.Count; i++)
+		{
+			if (points[i].Value is not { } value)
+			{
+				drawing = false;
+				continue;
+			}
+			path.Append(drawing ? " L" : " M").Append(Num(i * slot + slot / 2)).Append(' ').Append(Num(100 - value / max * 100));
+			drawing = true;
+		}
+		return path.ToString().Trim();
+	}
+
+	// 4 weeks: every Monday ("21.12."). Longer: the first day or week of each month ("Dec").
+	private IEnumerable<(int Index, string Text)> XLabels(int count)
+	{
+		var daysPerPoint = Weekly ? 7 : 1;
+		for (var i = 0; i < count; i++)
+		{
+			var date = _start.AddDays(i * daysPerPoint);
+			if (_weeks <= 4)
+			{
+				if (date.DayOfWeek == DayOfWeek.Monday)
+					yield return (i, date.ToString("dd.MM.", CultureInfo.InvariantCulture));
+			}
+			else if (i == 0 ? date.Day <= daysPerPoint : date.Month != date.AddDays(-daysPerPoint).Month)
+			{
+				yield return (i, date.ToString(date.Month == 1 || i == 0 ? "MMM yyyy" : "MMM", CultureInfo.InvariantCulture));
+			}
+		}
+	}
+
+	// One line under the chart with the numbers for the period.
+	private string Totals()
+	{
+		var past = _entries!.Values.Where(e => e.CompletedAt <= _today).ToList();
+		var green = _summaries.Count(s => s.Summary.State == SummaryState.Green);
+		var red = _summaries.Count(s => s.Summary.State == SummaryState.Red);
+		var weeks = green + red > 0 ? $" {green} of {green + red} decided weeks on track." : "";
+
+		if (IsBars)
+		{
+			var done = past.Count(e => e.IsDone);
+			var days = _today.DayNumber - _start.DayNumber + 1;
+			return $"{done} of {days} days done.{weeks}";
+		}
+
+		var values = past.Where(e => e.ActualValue.HasValue).ToList();
+		if (values.Count == 0)
+			return "No values in this period.";
+		var average = values.Average(e => e.ActualValue!.Value);
+		var met = Habit.TargetValue.HasValue
+			? $" {values.Count(e => MonthGrid.DayState(Habit, e) == SummaryState.Green)} of {values.Count} days met the target."
+			: "";
+		return $"Average {MonthGrid.Average(average)} {Habit.TargetUnit} on {values.Count} days with a value.{met}{weeks}".Replace("  ", " ");
+	}
+
+	private static string WeekHint(WeekSummary summary) =>
+		summary.State switch
+		{
+			SummaryState.Green => "on track",
+			SummaryState.Red => "missed",
+			_ when string.IsNullOrEmpty(summary.Text) => "not started",
+			_ => summary.Hint ?? "open"
+		};
+
+	private static string StateClass(SummaryState state) => state switch
+	{
+		SummaryState.Green => "good",
+		SummaryState.Red => "bad",
+		SummaryState.Neutral => "open",
+		_ => "none"
+	};
+
+	// SVG coordinates and CSS percentages always with a decimal point, whatever the device language.
+	private static string Num(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+	private static string Pct(double value) => Num(value) + "%";
+}

@@ -57,7 +57,7 @@ else
 	<div class="section-header mt-8">
 		<div>
 			<MudText Typo="Typo.h6">This week</MudText>
-			<MudText Typo="Typo.body2" Class="mud-text-secondary">@WeekRange · tap a day to fill it in</MudText>
+			<MudText Typo="Typo.body2" Class="mud-text-secondary">@WeekRange · tap a day to fill it in, press and hold for notes</MudText>
 		</div>
 		<MudButton Href="habits/month" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@Icons.Material.Rounded.ArrowForward">Month view</MudButton>
 	</div>
@@ -88,7 +88,9 @@ else
 						{
 							var day = _weekStart.AddDays(i);
 							var entry = _entries.GetValueOrDefault((habit.Id, day));
-							<td class="@DayClass(habit, day, entry)" title="@entry?.Notes" @onclick="() => DayClickedAsync(habit, day, entry)">@DayMark(habit, day)</td>
+							<td class="@DayClass(habit, day, entry)" title="@entry?.Notes" @onpointerdown="_press.Down"
+								@onclick="() => DayClickedAsync(habit, day, entry, _press.TakeLong())"
+								@oncontextmenu="() => DayClickedAsync(habit, day, entry, true)" @oncontextmenu:preventDefault="true">@DayMark(habit, day)</td>
 						}
 						<td class="text-right">
 							@if (!string.IsNullOrEmpty(summary.Text))
@@ -310,7 +312,10 @@ else
 		}.OfType<string>());
 
 	// The same as a tap in the month view: ✓ → ✗ → empty for done or not done habits, the entry dialog for the others.
-	private async Task DayClickedAsync(HabitResponse habit, DateOnly day, HabitEntryResponse? entry)
+	private readonly PressTimer _press = new();
+
+	// openDialog: press and hold, or right-click; opens the entry dialog also for ✓ and ✗, for notes.
+	private async Task DayClickedAsync(HabitResponse habit, DateOnly day, HabitEntryResponse? entry, bool openDialog = false)
 	{
 		if (day > _today || _busyHabitId is not null)
 			return;
@@ -320,7 +325,7 @@ else
 		var changed = false;
 		try
 		{
-			changed = await HabitActions.EditDayAsync(Habits, Dialogs, habit, day, entry);
+			changed = await HabitActions.EditDayAsync(Habits, Dialogs, habit, day, entry, openDialog);
 		}
 		catch (ApiException ex)
 		{

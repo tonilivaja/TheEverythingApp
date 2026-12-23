@@ -162,6 +162,8 @@ TheEverythingApp.Web/
 │       ├── HabitsYearPage.razor   # /habits/year: one row per month
 │       ├── YearGrid.cs            # Year view rules: weeks of a month (ISO), month results and totals
 │       ├── HabitDetailsPage.razor # /habits/{id}
+│       ├── HabitCharts.razor      # The charts on the details page (SVG, no chart package)
+│       ├── PressTimer.cs          # Tells a tap on a day cell from a press and hold
 │       ├── HabitDialog.razor      # Create and edit
 │       ├── EntryDialog.razor      # Log, edit or delete an entry
 │       ├── LabelsInput.razor      # Free-text labels with suggestions

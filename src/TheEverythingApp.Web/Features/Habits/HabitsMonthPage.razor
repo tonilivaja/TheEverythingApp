@@ -63,8 +63,9 @@ else
 							@foreach (var habit in _habits)
 							{
 								var entry = EntryFor(habit, date);
-								<td class="@CellClass(habit, date, entry)" title="@entry?.Notes"
-									@onclick="() => CellClickedAsync(habit, date, entry)">
+								<td class="@CellClass(habit, date, entry)" title="@entry?.Notes" @onpointerdown="_press.Down"
+									@onclick="() => CellClickedAsync(habit, date, entry, _press.TakeLong())"
+									@oncontextmenu="() => CellClickedAsync(habit, date, entry, true)" @oncontextmenu:preventDefault="true">
 									@CellContent(habit, date, entry)
 								</td>
 							}
@@ -95,7 +96,7 @@ else
 		</table>
 	</div>
 	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
-		Done or not done habits: each tap changes the cell from empty to ✓, to ✗, and back to empty. A blue dot marks an entry with notes; the habit's details page shows them. The summary after each week is for the whole week, Monday to Sunday: a week that starts or ends in another month includes the days of that month. A finished week shows its result when every day is filled in.
+		Done or not done habits: each tap changes the cell from empty to ✓, to ✗, and back to empty; press and hold (or right-click) to add notes. A blue dot marks an entry with notes; the habit's details page shows them. The summary after each week is for the whole week, Monday to Sunday: a week that starts or ends in another month includes the days of that month. A finished week shows its result when every day is filled in.
 	</MudText>
 }
 
@@ -281,7 +282,10 @@ else
 		}
 	};
 
-	private async Task CellClickedAsync(HabitResponse habit, DateOnly date, HabitEntryResponse? entry)
+	private readonly PressTimer _press = new();
+
+	// openDialog: press and hold, or right-click; opens the entry dialog also for ✓ and ✗, for notes.
+	private async Task CellClickedAsync(HabitResponse habit, DateOnly date, HabitEntryResponse? entry, bool openDialog = false)
 	{
 		if (date > _today || _busyHabitId is not null)
 			return;
@@ -291,7 +295,7 @@ else
 		var changed = false;
 		try
 		{
-			changed = await HabitActions.EditDayAsync(Habits, Dialogs, habit, date, entry);
+			changed = await HabitActions.EditDayAsync(Habits, Dialogs, habit, date, entry, openDialog);
 		}
 		catch (ApiException ex)
 		{

@@ -77,6 +77,7 @@ Open **Month view**, **Year view** or **Habits** in the sidebar. All dates are t
 - A month shows its own days, 1 to 31 (or 28, 29, 30). A week runs Monday to Sunday, so the first and last week of a month can be only a few days long. ‹ and › switch months; **Today** goes back to the current month.
 - **Weeks split between two months**: the summary is always for the whole week, Monday to Sunday, and is shown in both months. For example, the week of 28 December 2026 to 3 January 2027 has a summary row at the end of December and at the start of January, both with the result of all 7 days. The row says "Whole week 28.12. – 03.01.". The goal is not reduced for the shorter part.
 - **Tap a cell** to fill in a day. For a habit done or not done (without labels), each tap changes the cell: empty → ✓ (done) → ✗ (not done) → empty. For an amount or labels a dialog opens; the amount starts empty, and a habit with labels has a Done / Not done choice. Tap a filled cell to change or delete the entry. Days after today cannot be filled in.
+- **Notes on a ✓ or ✗ day**: press and hold the cell for half a second (on a computer, right-click it). The entry dialog opens, with Done / Not done and Notes. This works on the dashboard too.
 - For an amount, enter 0 on a day with nothing to report: the week's average is shown only when all 7 days have a value. Until then the summary says how many days are missing, and past days without a value show "–".
 - Mark every day of a done or not done habit with ✓ or ✗. A finished week with days left empty shows how many are missing instead of a color.
 - **Day colors**: each filled-in day is green when it meets the goal and red when it does not, on the dashboard as well. An amount is compared with the daily target, for example 2,500 kcal is red for "at most 2,200 kcal". For an "at most" habit, a ✓ is red and a ✗ is green. An amount without a target has no color.
@@ -104,7 +105,11 @@ The **Habits** page is for creating and managing habits and shows streak statist
   - **7 days** and **30 days**: the share of days that met the goal. For an amount, a day within the target; for an "at most" habit, a day marked ✗; for other done or not done habits, a day marked ✓. Days before the habit was created are not counted, and today counts once it is filled in.
   The details page also shows how many of the last finished weeks (at most 12) were on track.
 - **Change the order**: **Reorder**, then the arrows next to each habit, then **Done**. The order is also used in the month view and on the dashboard.
-- **See past entries**: click the habit's name. The details page shows the statistics and all entries, newest first, and can be limited with From and To dates. To change an entry, tap its cell in the month view.
+- **See past entries**: click the habit's name. The details page shows the statistics, the charts and all entries, newest first, and can be limited with From and To dates. The pencil next to an entry changes it, including its notes.
+- **Charts** on the details page, for the last 4 weeks, 3 months or 12 months:
+  - An amount (steps, calories) is a line of the daily values with the target as a dashed line; each day is a green or red point. For 12 months, each point is a week's average.
+  - A done or not done habit shows bars of the days done per week, green or red by the week's result, with the weekly goal as a dashed line.
+  - A strip under the chart shows each week's result. Hover over a point, bar or week for its numbers.
 - **Change a habit**: the menu → **Edit**, or the pencil on the details page. Turning off **Active** hides the habit from the list and keeps its history; **Show inactive** shows it again.
 - **Delete a habit**: the menu → **Delete**. This deletes all its entries as well.
 
