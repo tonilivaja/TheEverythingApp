@@ -164,6 +164,14 @@ Open **Settings** in the sidebar.
 
 The API can also be used directly at `https://localhost:7126/scalar/v1`, for example for scripts. Open it in the same browser where you signed in to the app, so the session cookie is sent, or call `POST /api/auth/login` there first.
 
+## Run the tests
+
+```
+dotnet test
+```
+
+The tests are in `tests/TheEverythingApp.Tests`; in Visual Studio, use the Test Explorer. Docker Desktop must be running: the database and API tests start their own PostgreSQL container and delete it at the end. They do not touch your data and do not need the API to be running.
+
 ## Stop the app
 
 - Press `Ctrl+C` in the API terminal.
@@ -179,6 +187,8 @@ The API can also be used directly at `https://localhost:7126/scalar/v1`, for exa
 |---|---|
 | Endpoints return `401` in the API browser | You are not signed in, or the 60-day session has expired. Sign in in the app or call `POST /api/auth/login`. |
 | Sign-in shows "Login failed (500)." | The API cannot reach the database. Start the database container with the `docker compose` command above. |
+| The app shows "Something went wrong on the server." | The API had an unexpected error; the API terminal (or the Visual Studio output) shows the exception. The most common cause is that the database container is not running: start it with the `docker compose` command above. |
+| `dotnet test` fails with "failed to resolve reference docker.io/testcontainers/ryuk" | Docker Hub cannot be reached (company network or VPN). Pull the image once on another network with `docker pull testcontainers/ryuk:0.14.0`, or set `TESTCONTAINERS_RYUK_DISABLED=true` for the test run. See `commands.md` in the skill. |
 | The API fails on startup or on the first request with a database connection error | The database container is not running. Start it with the `docker compose` command above. |
 | The API returns an error that a table does not exist | The migrations were not applied. Run the `dotnet ef database update` command above. |
 | `dotnet restore` or `dotnet build` fails with `NU1301` (source cannot be reached) | The packages come from the company Artifactory proxy in `nuget.config`, which is reachable only from the company network. |

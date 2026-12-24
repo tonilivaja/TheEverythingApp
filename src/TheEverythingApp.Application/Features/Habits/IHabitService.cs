@@ -6,14 +6,14 @@ public interface IHabitService
 {
 	Task<IEnumerable<HabitResponse>> GetAllAsync(bool includeInactive = false);
 	Task<HabitResponse?> GetByIdAsync(int id);
-	// Throws InvalidOperationException when LinkedToWorkouts is set and another habit already has it.
+	// Throws RuleViolationException when LinkedToWorkouts is set and another habit already has it.
 	Task<HabitResponse> CreateAsync(CreateHabitRequest request);
 	Task<HabitResponse?> UpdateAsync(int id, UpdateHabitRequest request);
 	Task<bool> DeleteAsync(int id);
 	Task ReorderAsync(IReadOnlyList<int> habitIds);
 
-	// The three methods below throw InvalidOperationException for the habit linked to workouts: its entries come from the workouts.
-	// Returns null when the habit does not exist. Throws InvalidOperationException when the date already has an entry.
+	// The three methods below throw RuleViolationException for the habit linked to workouts: its entries come from the workouts.
+	// Returns null when the habit does not exist. Throws RuleViolationException when the date already has an entry.
 	Task<HabitEntryResponse?> LogEntryAsync(int habitId, LogEntryRequest request);
 	// Returns null when the habit or the entry does not exist.
 	Task<HabitEntryResponse?> UpdateEntryAsync(int habitId, int entryId, UpdateEntryRequest request);

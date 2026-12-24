@@ -41,7 +41,7 @@ The output contains the Web files in `wwwroot/`, including the caching service w
 https://localhost:7126/scalar/v1
 ```
 
-Protected endpoints need the `jwt` cookie: call `POST /api/auth/login` first from the same browser session. An `Authorization: Bearer` header is not read.
+Protected endpoints need the `jwt` cookie: call `POST /api/auth/login` first from the same browser session. An `Authorization: Bearer` header is not meant to be used (it works at the moment, see the known issue in [roadmap.md](./roadmap.md#infrastructure-planned)).
 
 ### Check DB via psql (inside container)
 ```
@@ -90,10 +90,15 @@ dotnet list package --vulnerable --include-transitive
 dotnet build --configuration Release
 ```
 
-### Run all tests (once test projects exist)
+### Run all tests
 ```
 dotnet test
 ```
+The tests are in `tests/TheEverythingApp.Tests` (NUnit); in Visual Studio they are in the Test Explorer. The tests in `Integration/` need Docker Desktop running: they start their own `postgres:17` container on a random port and delete it at the end. They do not use the app's database or a running API. A run takes about 15 seconds.
+
+- Only the unit tests (no Docker): `dotnet test --filter "FullyQualifiedName!~Integration"`
+- One feature: `dotnet test --filter "FullyQualifiedName~Body"`
+- Testcontainers also starts `testcontainers/ryuk:0.14.0`, which deletes the containers when a run is killed. The image comes from Docker Hub, which cannot be reached on the company network or VPN. Pull it once on another network (`docker pull testcontainers/ryuk:0.14.0`), or run the tests with `TESTCONTAINERS_RYUK_DISABLED=true` (PowerShell: `$env:TESTCONTAINERS_RYUK_DISABLED = "true"`). Without Ryuk, a run that is killed (for example by stopping the debugger) leaves a container behind; `docker ps -a` shows it with a random name and the image `postgres:17`, and `docker rm -f <name>` deletes it
 
 ## Dev Credentials (local only)
 

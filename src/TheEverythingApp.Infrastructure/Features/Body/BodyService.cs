@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TheEverythingApp.Application.Common;
 using TheEverythingApp.Application.Features.Body;
 using TheEverythingApp.Contracts.Features.Body;
 using TheEverythingApp.Infrastructure.Persistence;
@@ -113,11 +114,11 @@ public class BodyService : IBodyService
 	{
 		var ids = request.Values.Select(v => v.MeasureId).ToList();
 		if (ids.Distinct().Count() != ids.Count)
-			throw new InvalidOperationException("Each measure can have only one value per day.");
+			throw new RuleViolationException("Each measure can have only one value per day.");
 
 		var known = await _context.BodyMeasures.Where(m => ids.Contains(m.Id)).Select(m => m.Id).ToListAsync();
 		if (known.Count != ids.Count)
-			throw new InvalidOperationException("A measure does not exist.");
+			throw new RuleViolationException("A measure does not exist.");
 
 		var existing = await _context.BodyMeasurements
 			.Where(x => x.Date == request.Date && ids.Contains(x.BodyMeasureId))
@@ -149,7 +150,7 @@ public class BodyService : IBodyService
 
 		if (request.Date != measurement.Date && await _context.BodyMeasurements.AnyAsync(x =>
 				x.BodyMeasureId == measurement.BodyMeasureId && x.Date == request.Date))
-			throw new InvalidOperationException($"This measure already has a measurement on {request.Date:dd.MM.yyyy.}");
+			throw new RuleViolationException($"This measure already has a measurement on {request.Date:dd.MM.yyyy.}");
 
 		measurement.Date = request.Date;
 		measurement.Value = request.Value;
@@ -179,7 +180,7 @@ public class BodyService : IBodyService
 	{
 		var lower = name.ToLower();
 		if (await _context.BodyMeasures.AnyAsync(m => m.Name.ToLower() == lower && m.Id != exceptId))
-			throw new InvalidOperationException($"A measure named '{name}' already exists.");
+			throw new RuleViolationException($"A measure named '{name}' already exists.");
 	}
 
 	private static string? NormalizeNotes(string? notes) =>

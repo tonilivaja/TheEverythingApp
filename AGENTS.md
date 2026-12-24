@@ -46,9 +46,9 @@ When the skill and the code disagree, trust the code and fix the skill.
 
 These are covered in full by the skill; they are repeated here because getting them wrong breaks things quickly.
 
-- **Projects**: the code is in `src/`: four backend projects (`Contracts`, `Application`, `Infrastructure`, `WebAPI`) and the frontend `Web`. `tests/` is empty.
+- **Projects**: the code is in `src/`: four backend projects (`Contracts`, `Application`, `Infrastructure`, `WebAPI`) and the frontend `Web`. `tests/TheEverythingApp.Tests` has the NUnit tests.
 - **Frontend**: `Web` is Blazor WebAssembly (PWA) with MudBlazor. The WebAPI serves it from the same origin, and it references only `Contracts`, for the DTOs. The app shell, the auth pages, the dashboard, the Habits pages, the Workouts pages, the Body log pages, the To-do pages and Settings exist; open items are in [roadmap.md](.github/skills/theeverythingapp/references/roadmap.md#status).
-- **Auth is cookie-based**: login sets an httpOnly `jwt` cookie and the API reads the token only from that cookie. The token is never in a response body, and an `Authorization: Bearer` header is ignored.
+- **Auth is cookie-based**: login sets an httpOnly `jwt` cookie and the API reads the token only from that cookie. The token is never in a response body. An `Authorization: Bearer` header is meant to be ignored, but is accepted at the moment when there is no cookie (known issue, see [roadmap.md](.github/skills/theeverythingapp/references/roadmap.md#infrastructure-planned)).
 - **Local dev**: start the API with `--launch-profile https` (`https://localhost:7126`). The frontend is at `https://localhost:7126/`. The Scalar UI at `https://localhost:7126/scalar/v1` calls the API directly.
 - **Prerequisites and first-time setup** (.NET 10 SDK, Docker Desktop, the `dotnet-ef` tool, the trusted HTTPS dev certificate) are in [`README.md`](README.md).
 
@@ -142,9 +142,10 @@ Every feature is a vertical slice through all four backend projects and the fron
 
 ## Definition of done
 
-A task is finished only when all of these hold. There are no automated tests or linters yet, so the builds are the only gate.
+A task is finished only when all of these hold. There are no linters, so the build and the tests are the gate.
 
-- `dotnet build` succeeds with no new warnings (if anything under `src/` changed)
+- `dotnet build` succeeds with no new warnings (if anything under `src/` or `tests/` changed)
+- `dotnet test` passes (Docker Desktop must be running for the tests in `Integration/`), and a changed or new rule has tests (see [conventions.md](.github/skills/theeverythingapp/references/conventions.md#tests))
 - The skill reflects the change, and `README.md` reflects any change a user can see
 - Every file you touched still uses CRLF
 - Nothing is committed

@@ -22,7 +22,8 @@ TheEverythingApp/
 │   ├── TheEverythingApp.Infrastructure/ # EF Core, services, JWT, BCrypt
 │   ├── TheEverythingApp.Web/            # Blazor WebAssembly frontend (PWA), runs in the browser
 │   └── TheEverythingApp.WebAPI/         # Controllers, Program.cs, HTTP layer; also serves the Web files
-└── tests/                       # Empty — to be added
+└── tests/
+    └── TheEverythingApp.Tests/      # NUnit: unit tests; Integration/ has service tests (PostgreSQL in Docker) and API tests
 ```
 
 ## Project References
@@ -35,6 +36,7 @@ Infrastructure → Application
 Application → Contracts
 Web → Contracts
 Contracts → (nothing)
+Tests → Contracts, Web, Infrastructure, WebAPI
 ```
 
 `Infrastructure` and `WebAPI` use `Contracts` through their reference to `Application` (project references are transitive in SDK-style projects).
@@ -90,6 +92,13 @@ Packages are restored from the company Artifactory proxy of nuget.org, configure
 - `Microsoft.AspNetCore.Components.WebAssembly` 10.0.12
 - `MudBlazor` 9.16.0
 
+### Tests
+- `NUnit` 5.0.0
+- `NUnit3TestAdapter` 6.4.0
+- `Microsoft.NET.Test.Sdk` 18.13.0
+- `Testcontainers.PostgreSql` 4.17.0 — starts the test database in Docker. It also starts its helper container `testcontainers/ryuk`, which deletes the test containers when a test run is killed; the image comes from Docker Hub, which the company network blocks (see [commands.md](./commands.md#run-all-tests))
+- `Microsoft.AspNetCore.Mvc.Testing` 10.0.12 — `WebApplicationFactory<Program>` for the API tests. `Program.cs` ends with `public partial class Program`, which also holds `ServerErrorMessage`
+
 ## Database
 
 - **Engine**: PostgreSQL 17
@@ -100,7 +109,7 @@ Packages are restored from the company Artifactory proxy of nuget.org, configure
 ## Authentication
 
 - JWT, delivered in an httpOnly cookie named `jwt` — never in a response body and never in an `Authorization` header
-- The JwtBearer handler is still used for validation; `OnMessageReceived` in `Program.cs` sets the token from `Request.Cookies["jwt"]`. A token sent as `Authorization: Bearer ...` is ignored
+- The JwtBearer handler is still used for validation; `OnMessageReceived` in `Program.cs` sets the token from `Request.Cookies["jwt"]`. A token sent as `Authorization: Bearer ...` is meant to be ignored, but is accepted when there is no cookie (known issue, see [roadmap.md](./roadmap.md#infrastructure-planned))
 - Cookie options (set in `AuthController.SetJwtCookie`): `HttpOnly`, `Secure`, `SameSite=Strict`, expires after 60 days. The cookie lifetime is hard-coded and separate from `Jwt:ExpiryMinutes`; both are 60 days (86400 minutes) since 2026-12-22
 - HMAC-SHA256 signing
 - Token claims: `sub` (user ID), `unique_name` (username), `jti`
@@ -232,7 +241,7 @@ The app cannot read the httpOnly `jwt` cookie, so it asks the API who is signed 
 
 `HttpClient` is registered with the app's own origin as `BaseAddress`, so API calls use relative URLs (`api/habits`). Because the UI and the API are on the same origin, the browser sends the `jwt` cookie with these requests without extra configuration.
 
-Each feature has a client class (`HabitsClient`) registered as `Scoped`, which wraps the calls to its endpoints. It converts a failed call into an `ApiException` with a message for the user: `400` shows the validation messages, `409` the `message` from the body, `404` and `401` a fixed text, and a network failure "The server cannot be reached".
+Each feature has a client class (`HabitsClient`) registered as `Scoped`, which wraps the calls to its endpoints. It converts a failed call into an `ApiException` with a message for the user: `400` shows the validation messages, `409` and `500` the `message` from the body, `404` and `401` a fixed text, and a network failure "The server cannot be reached".
 
 ### PWA and the service worker
 

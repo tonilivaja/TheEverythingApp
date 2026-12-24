@@ -10,7 +10,7 @@
 6. **Workouts** ✅ — done 2026-12-22: workout types with kind and muscle groups, a workout log with statistics by period and type, a habit filled in from the workouts, in the export and import (see [features.md](./features.md#workouts-apiworkouts))
 7. **Body log** ✅ — done 2026-12-23: measures defined by the user (name, unit, goal direction, target), measurements on any date, an overview with cards, a page per measure with statistics, chart and history, in the export and import (see [features.md](./features.md#body-log-apibody))
 8. **Deployment to Azure** — next; see [Deployment to Azure](#deployment-to-azure) below
-9. **Tests** — unit + integration test projects (tests/ folder, empty)
+9. **Tests** ✅ — done 2026-12-23: `tests/TheEverythingApp.Tests` (NUnit) with unit tests of the week rules, the month and year view, deadlines, date ranges and the body log texts; service tests against PostgreSQL in Docker (Testcontainers); API tests (`WebApplicationFactory`); a global exception handler and `RuleViolationException`. Open: running them in CI (see [Infrastructure Planned](#infrastructure-planned))
 10. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
 
 ## Frontend (Blazor)
@@ -119,7 +119,7 @@ Agreed with the owner on 2026-12-22. The hosting decisions are in [Frontend (Bla
 
 Recorded 2026-12-22; the owner chose to do them after the items above.
 
-- **New feature domains** from the list below (Body Log is done). Supplements overlaps with a Binary habit with labels (the owner tracks supplements that way); decide whether it is still needed and how it would differ
+- **New feature domains** from the list below (Body Log is done). On 2026-12-23 the owner named Utility Bills and Birthdays as the ones missing most. Supplements overlaps with a Binary habit with labels (the owner tracks supplements that way); decide whether it is still needed and how it would differ
 - Done 2026-12-23: charts on the habit details page, and notes on done or not done days (press and hold a cell, or Edit in the history); see [features.md](./features.md#habits-pages)
 
 ## Planned Feature Domains
@@ -141,6 +141,21 @@ Track monthly bills by type (electricity, water, gas, internet, etc.).
 - Overview: current month status across all types at a glance
 - History: all bills for a given type over time
 - PDF receipts: upload to Azure Blob Storage, save URL reference in DB
+
+---
+
+### Birthdays
+Added to the roadmap 2026-12-23 at the owner's request. Remember the birthdays of family and friends and see the next ones coming.
+
+**Data model sketch:**
+- `Birthday` — Name, Month, Day, Year? (unknown year allowed), Notes? (for example gift ideas), IsActive
+
+**Key behaviors:**
+- List sorted by the next birthday, with the date, the weekday, the days until it, and the age when the year is known
+- Dashboard: birthdays today and in the next 14 days, like the to-do reminders
+- 29 February is shown on 28 February in years that are not leap years (to confirm with the owner)
+- In the export and import, matched by name and date
+- No notifications: the app has no push notifications, so reminders are only on the dashboard
 
 ---
 
@@ -200,10 +215,8 @@ Track books — want to read, currently reading, finished.
   - Or: frontend requests SAS URL from API → uploads directly from browser
 - **Frontend hosting** — the Blazor WebAssembly files are served by the API's Container App (see [Frontend (Blazor)](#frontend-blazor)); no separate frontend hosting
 - **CI/CD expansion** — Docker build + push to ACR + deploy to Container Apps (not started; `backend.yml` only restores and builds)
-- **Tests**:
-  - Unit tests: `tests/TheEverythingApp.UnitTests/`
-  - Integration tests: `tests/TheEverythingApp.IntegrationTests/` — Testcontainers (PostgreSQL), real DB, `WebApplicationFactory`
-- **Global exception handler** — middleware to catch unhandled exceptions and return consistent error responses
+- **Tests in CI** — `backend.yml` builds the test project but does not run `dotnet test`. GitHub's Linux runners have Docker, so the database and API tests can run there too
+- **The token is also accepted in an `Authorization: Bearer` header** — found by `ApiTests.A_bearer_header_is_ignored` on 2026-12-23 (marked `[Ignore]`). Without the `jwt` cookie, `OnMessageReceived` sets no token, and the JwtBearer handler then reads the `Authorization` header. The token is still validated, so only a valid token works. Fix: call `ctx.NoResult()` when there is no cookie. Changes the auth setup, so it needs the owner's approval
 - **Staging environment** — a second Container App (it contains both the API and the frontend)
 
 ## Decisions Made
@@ -225,6 +238,7 @@ Track books — want to read, currently reading, finished.
 | Habit linked to workouts | At most one Binary habit, set on create, always first, not reorderable, no entries of its own: a day with a workout is done, a past day without one is not done | Owner's decision 2026-12-22, so the habit lists still show training |
 | Split weeks in the month view | Judged as the whole Monday to Sunday week, shown in both months | Owner's decision 2026-12-22. A goal scaled to the days shown (4 × 3/7) would be rounded arbitrarily and disagree with the week streaks |
 | Year view | One row per month; weeks on track for habits with a weekly goal, a week counting in the month of its Thursday; average per day for amounts | Owner's decision 2026-12-22 |
+| Test framework | NUnit, one test project for unit, database and API tests | Owner's decision 2026-12-23: the owner uses NUnit at work |
 | Body log | A separate feature (Body in the sidebar), not a habit type; measures created by the user, no fixed body parts; one measurement per measure and day; statistics from the measurements, not per day or week | Owner's decision 2026-12-23: measurements come every week or every few weeks, and there is no daily goal or streak |
 | Workouts page period | This year by default; other periods can be chosen | Owner's decision 2026-12-22 |
 | Charts | Drawn as SVG by `HabitCharts.razor`, not with `MudChart` | Decided 2026-12-23. The MudBlazor 9 chart API cannot color single points by the day's result or draw a dashed target line; the component is about 300 lines and needs no package |

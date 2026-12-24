@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TheEverythingApp.Contracts\TheEverythingApp.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\TheEverythingApp.Infrastructure\TheEverythingApp.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\TheEverythingApp.Web\TheEverythingApp.Web.csproj" />
+    <ProjectReference Include="..\..\src\TheEverythingApp.WebAPI\TheEverythingApp.WebAPI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+  </ItemGroup>
+
+</Project>

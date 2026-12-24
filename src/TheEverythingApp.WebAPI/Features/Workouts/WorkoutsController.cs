@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TheEverythingApp.Application.Common;
 using TheEverythingApp.Application.Features.Workouts;
 using TheEverythingApp.Contracts.Features.Workouts;
 
@@ -41,7 +42,7 @@ public class WorkoutsController : ControllerBase
 			var type = await _workoutService.CreateTypeAsync(request);
 			return CreatedAtAction(nameof(GetWorkoutType), new { id = type.Id }, type);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}
@@ -55,7 +56,7 @@ public class WorkoutsController : ControllerBase
 			var type = await _workoutService.UpdateTypeAsync(id, request);
 			return type is null ? NotFound() : Ok(type);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}
@@ -69,7 +70,7 @@ public class WorkoutsController : ControllerBase
 			var deleted = await _workoutService.DeleteTypeAsync(id);
 			return deleted ? NoContent() : NotFound();
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}
@@ -103,7 +104,7 @@ public class WorkoutsController : ControllerBase
 			var workout = await _workoutService.LogWorkoutAsync(request);
 			return CreatedAtAction(nameof(GetWorkout), new { id = workout.Id }, workout);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return BadRequest(new { message = ex.Message });
 		}
@@ -117,7 +118,7 @@ public class WorkoutsController : ControllerBase
 			var workout = await _workoutService.UpdateWorkoutAsync(id, request);
 			return workout is null ? NotFound() : Ok(workout);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return BadRequest(new { message = ex.Message });
 		}

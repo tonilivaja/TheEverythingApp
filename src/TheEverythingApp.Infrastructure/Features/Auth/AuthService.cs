@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TheEverythingApp.Application.Common;
 using TheEverythingApp.Application.Features.Auth;
 using TheEverythingApp.Contracts.Features.Auth;
 using TheEverythingApp.Infrastructure.Persistence;
@@ -17,7 +18,7 @@ public class AuthService : IAuthService
 	public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
 	{
 		if (await _context.Users.AnyAsync(u => u.Username == request.Username))
-			throw new InvalidOperationException($"Username '{request.Username}' is already taken.");
+			throw new RuleViolationException($"Username '{request.Username}' is already taken.");
 
 		var user = new User
 		{

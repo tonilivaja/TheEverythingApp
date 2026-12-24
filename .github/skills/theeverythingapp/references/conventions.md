@@ -30,7 +30,7 @@
 - Interface in `Application/Features/{Feature}/I{Feature}Service.cs`
 - Implementation in `Infrastructure/Features/{Feature}/{Feature}Service.cs`
 - Registered in `Infrastructure/ServiceCollectionExtension.cs` as `Scoped`
-- Return `null` for not-found cases; throw `InvalidOperationException` for business rule violations
+- Return `null` for not-found cases; throw `RuleViolationException` (`Application/Common/`) for business rule violations. Its message is shown to the user
 - Use `.AsNoTracking()` on all read-only queries
 
 ## Controllers
@@ -38,7 +38,7 @@
 - In `WebAPI/Features/{Feature}/{Feature}Controller.cs`
 - `[ApiController]`, `[Authorize]`, `[Route("api/[controller]")]` on class
 - Auth controller is the only exception — no `[Authorize]` at class level
-- Return `NotFound()` when service returns `null`; `Conflict(new { message })` for `InvalidOperationException`
+- Return `NotFound()` when service returns `null`; `Conflict(new { message })` (or `BadRequest`) for `RuleViolationException`. Do not catch other exception types
 - Use `CreatedAtAction` for POST responses
 
 ## EF Core
@@ -52,8 +52,22 @@
 ## Error Handling
 
 - Not-found: return `null` from service → `NotFound()` in controller
-- Business rule violation: throw `InvalidOperationException` from service → caught in controller → `Conflict(new { message })`
-- No global exception handler yet (to be added)
+- Business rule violation: throw `RuleViolationException` from service → caught in controller → `Conflict(new { message })`. Not `InvalidOperationException`: EF Core throws that one too, for example when the database cannot be reached, and a controller catching it would return a database error as `409`
+- Any other exception: `UseExceptionHandler` in `Program.cs` logs it and returns `500` with `{ message }` (`Program.ServerErrorMessage`), without details. Controllers do not catch other exceptions themselves
+
+## Tests
+
+- NUnit, in `tests/TheEverythingApp.Tests/`. Unit tests in one folder per feature like `src/` (`Habits/`, `Body/`, ...), one test class per class under test (`MonthGridTests`)
+- Database and API tests in `Integration/`. `TestDatabase` (a `[SetUpFixture]` for that namespace) starts one `postgres:17` container with Testcontainers per test run and applies the migrations; only these tests need Docker
+  - Service tests derive from `DatabaseTest`: every test starts with empty tables (`TRUNCATE ... RESTART IDENTITY`), `Db` is the context for the service under test, `NewContext()` a second one for checking what was saved
+  - API tests use `ApiFactory` (`WebApplicationFactory<Program>` with the test database's connection string, over `https://localhost` because the cookie is `Secure`). `EnsureDatabase()` fails before any request when the API would use another database
+  - Never point a test at the app's database or at a running API
+- Test names describe the rule in words (`A_week_ends_on_sunday`); `[TestCase]` for the same rule with several inputs
+- Only `Assert.That` with constraints (`Is.EqualTo`, `Has.Member`)
+- Dates are fixed, never `DateTime.Today`: `TestDates.Today` is Wednesday 23.12.2026, and `TestDates.D("2026-12-21")` makes a date from a string, because attribute arguments cannot be `DateOnly`
+- Tests of number formats set the culture with `[SetCulture("en-US")]`
+- A new rule in `Contracts` or in a `Web` helper class (`MonthGrid`, `Deadline`, `BodyText`, ...) gets tests in the same change, and so does a new rule in a service (a `RuleViolationException`, an upsert, a cascade)
+- NUnit 5: `Assert.ThrowsAsync` returns a task and must be awaited
 
 ## NuGet Packages
 

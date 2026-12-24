@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TheEverythingApp.Application.Common;
 using TheEverythingApp.Application.Features.Body;
 using TheEverythingApp.Contracts.Features.Body;
 
@@ -41,7 +42,7 @@ public class BodyController : ControllerBase
 			var measure = await _bodyService.CreateMeasureAsync(request);
 			return CreatedAtAction(nameof(GetMeasure), new { id = measure.Id }, measure);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}
@@ -55,7 +56,7 @@ public class BodyController : ControllerBase
 			var measure = await _bodyService.UpdateMeasureAsync(id, request);
 			return measure is null ? NotFound() : Ok(measure);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}
@@ -97,7 +98,7 @@ public class BodyController : ControllerBase
 			var measurements = await _bodyService.LogMeasurementsAsync(request);
 			return Ok(measurements);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return BadRequest(new { message = ex.Message });
 		}
@@ -111,7 +112,7 @@ public class BodyController : ControllerBase
 			var measurement = await _bodyService.UpdateMeasurementAsync(id, request);
 			return measurement is null ? NotFound() : Ok(measurement);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}

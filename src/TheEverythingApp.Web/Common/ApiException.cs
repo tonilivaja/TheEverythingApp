@@ -19,14 +19,14 @@ public class ApiException : Exception
 		{
 			HttpStatusCode.Unauthorized => "Your session has expired. Sign in again.",
 			HttpStatusCode.NotFound => "Not found. It may have been deleted.",
-			HttpStatusCode.BadRequest or HttpStatusCode.Conflict => await ReadMessageAsync(response),
+			HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.InternalServerError => await ReadMessageAsync(response),
 			_ => null
 		};
 
 		throw new ApiException(message ?? $"The request failed ({(int)response.StatusCode}).");
 	}
 
-	// 409 responses carry { "message": "..." }; 400 responses are validation problem details
+	// 409 and 500 responses carry { "message": "..." }; 400 responses are validation problem details
 	// with { "errors": { "Field": ["..."] } }.
 	private static async Task<string?> ReadMessageAsync(HttpResponseMessage response)
 	{

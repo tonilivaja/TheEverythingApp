@@ -1,5 +1,7 @@
 # Implemented Features
 
+**Error responses of all endpoints:** `400` with validation problem details (`errors`) when a request breaks a field limit, `400` or `409` with `{ message }` when it breaks a rule of the app (`RuleViolationException`), `404` for an unknown id or `/api` path, `401` without a valid `jwt` cookie. Any other error is `500` with `{ message }` ("Something went wrong on the server. ..."); the exception is logged by the API and not sent. Added 2026-12-23.
+
 ## Auth (`/api/auth`)
 
 Single-user authentication. No refresh tokens: a session lasts 60 days (`Jwt:ExpiryMinutes` 86400 and the cookie's 60 days, since 2026-12-22; before, 24 hours).

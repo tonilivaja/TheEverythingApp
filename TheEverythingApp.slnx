@@ -9,4 +9,7 @@
   <Project Path="src/TheEverythingApp.Infrastructure/TheEverythingApp.Infrastructure.csproj" Id="01d234ee-a568-47eb-b861-218a4a47e89b" />
   <Project Path="src/TheEverythingApp.Web/TheEverythingApp.Web.csproj" Id="6f1d2c8e-4b7a-4e39-9a51-2d8c0e7b3f64" />
   <Project Path="src/TheEverythingApp.WebAPI/TheEverythingApp.WebAPI.csproj" Id="89fe0836-c5b2-4187-ab28-3f4b7fda2dce" />
+  <Folder Name="/tests/">
+    <Project Path="tests/TheEverythingApp.Tests/TheEverythingApp.Tests.csproj" Id="c3b8e5a1-7d24-4f6e-9a3b-5e1f2d8c4a70" />
+  </Folder>
 </Solution>

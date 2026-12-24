@@ -52,6 +52,14 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+// An exception that no controller handles returns 500 with { "message": "..." }, the same shape as the 400 and 409
+// messages, so the app can show it. The middleware logs the exception; the response does not contain its details.
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+	context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+	await context.Response.WriteAsJsonAsync(new { message = ServerErrorMessage });
+}));
+
 if (app.Environment.IsDevelopment())
 {
 	app.MapOpenApi();
@@ -74,3 +82,8 @@ app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+public partial class Program
+{
+	public const string ServerErrorMessage = "Something went wrong on the server. Try again; if it keeps happening, check the API log.";
+}

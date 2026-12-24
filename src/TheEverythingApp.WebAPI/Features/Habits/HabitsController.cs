@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TheEverythingApp.Application.Common;
 using TheEverythingApp.Application.Features.Habits;
 using TheEverythingApp.Contracts.Features.Habits;
 
@@ -41,7 +42,7 @@ public class HabitsController : ControllerBase
 			var habit = await _habitService.CreateAsync(request);
 			return CreatedAtAction(nameof(GetById), new { id = habit.Id }, habit);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}
@@ -78,7 +79,7 @@ public class HabitsController : ControllerBase
 			var entry = await _habitService.LogEntryAsync(id, request);
 			return entry is null ? NotFound() : CreatedAtAction(nameof(GetEntries), new { id }, entry);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}
@@ -92,7 +93,7 @@ public class HabitsController : ControllerBase
 			var entry = await _habitService.UpdateEntryAsync(id, entryId, request);
 			return entry is null ? NotFound() : Ok(entry);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}
@@ -106,7 +107,7 @@ public class HabitsController : ControllerBase
 			var deleted = await _habitService.DeleteEntryAsync(id, entryId);
 			return deleted ? NoContent() : NotFound();
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}

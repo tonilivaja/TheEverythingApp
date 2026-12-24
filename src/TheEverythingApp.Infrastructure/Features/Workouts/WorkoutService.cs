@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TheEverythingApp.Application.Common;
 using TheEverythingApp.Application.Features.Workouts;
 using TheEverythingApp.Contracts.Features.Workouts;
 using TheEverythingApp.Infrastructure.Persistence;
@@ -80,7 +81,7 @@ public class WorkoutService : IWorkoutService
 			return false;
 
 		if (await _context.Workouts.AnyAsync(w => w.WorkoutTypeId == id))
-			throw new InvalidOperationException("This workout type has workouts, so it cannot be deleted. Set it inactive instead.");
+			throw new RuleViolationException("This workout type has workouts, so it cannot be deleted. Set it inactive instead.");
 
 		_context.WorkoutTypes.Remove(type);
 		await _context.SaveChangesAsync();
@@ -195,13 +196,13 @@ public class WorkoutService : IWorkoutService
 
 	private async Task<WorkoutType> FindTypeAsync(int id) =>
 		await _context.WorkoutTypes.SingleOrDefaultAsync(t => t.Id == id)
-			?? throw new InvalidOperationException("The workout type does not exist.");
+			?? throw new RuleViolationException("The workout type does not exist.");
 
 	private async Task EnsureUniqueNameAsync(string name, int? exceptId)
 	{
 		var lower = name.ToLower();
 		if (await _context.WorkoutTypes.AnyAsync(t => t.Name.ToLower() == lower && t.Id != exceptId))
-			throw new InvalidOperationException($"A workout type named '{name}' already exists.");
+			throw new RuleViolationException($"A workout type named '{name}' already exists.");
 	}
 
 	private async Task<Dictionary<int, int>> WorkoutCountsAsync() =>

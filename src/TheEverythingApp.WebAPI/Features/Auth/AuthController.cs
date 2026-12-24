@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using TheEverythingApp.Application.Common;
 using TheEverythingApp.Application.Features.Auth;
 using TheEverythingApp.Contracts.Features.Auth;
 
@@ -27,7 +28,7 @@ public class AuthController : ControllerBase
 			var response = await _authService.RegisterAsync(request);
 			return Ok(response);
 		}
-		catch (InvalidOperationException ex)
+		catch (RuleViolationException ex)
 		{
 			return Conflict(new { message = ex.Message });
 		}

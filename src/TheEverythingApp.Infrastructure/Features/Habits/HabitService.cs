@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using TheEverythingApp.Application.Common;
 using TheEverythingApp.Application.Features.Habits;
 using TheEverythingApp.Application.Features.Workouts;
 using TheEverythingApp.Contracts.Features.Habits;
@@ -49,7 +50,7 @@ public class HabitService : IHabitService
 		var linked = !quantified && request.LinkedToWorkouts;
 
 		if (linked && await _context.Habits.AnyAsync(h => h.LinkedToWorkouts))
-			throw new InvalidOperationException("Another habit is already filled in from the workouts.");
+			throw new RuleViolationException("Another habit is already filled in from the workouts.");
 
 		var habit = new Habit
 		{
@@ -142,7 +143,7 @@ public class HabitService : IHabitService
 			.AnyAsync(e => e.HabitId == habitId && e.CompletedAt == request.CompletedAt);
 
 		if (alreadyLogged)
-			throw new InvalidOperationException(
+			throw new RuleViolationException(
 				$"An entry for {request.CompletedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} already exists.");
 
 		var isDone = habit.TrackingType == TrackingType.Quantified || request.IsDone;
@@ -188,7 +189,7 @@ public class HabitService : IHabitService
 	public async Task<bool> DeleteEntryAsync(int habitId, int entryId)
 	{
 		if (await _context.Habits.AnyAsync(h => h.Id == habitId && h.LinkedToWorkouts))
-			throw new InvalidOperationException(LinkedMessage);
+			throw new RuleViolationException(LinkedMessage);
 
 		var entry = await _context.HabitEntries
 			.SingleOrDefaultAsync(e => e.Id == entryId && e.HabitId == habitId);
@@ -449,7 +450,7 @@ public class HabitService : IHabitService
 	private static void EnsureNotLinked(Habit habit)
 	{
 		if (habit.LinkedToWorkouts)
-			throw new InvalidOperationException(LinkedMessage);
+			throw new RuleViolationException(LinkedMessage);
 	}
 
 	// The entries of the habit linked to workouts, made from the workouts in the range (both dates included,
