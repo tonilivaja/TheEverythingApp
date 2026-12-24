@@ -33,12 +33,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 				Encoding.UTF8.GetBytes(jwtSettings.Secret))
 		};
 
-		// Read token from httpOnly cookie instead of Authorization header
+		// Read the token only from the httpOnly cookie. Without the cookie, NoResult stops the handler; otherwise it
+		// would read the token from an Authorization: Bearer header.
 		options.Events = new JwtBearerEvents
 		{
 			OnMessageReceived = ctx =>
 			{
-				ctx.Token = ctx.Request.Cookies["jwt"];
+				var token = ctx.Request.Cookies["jwt"];
+				if (string.IsNullOrEmpty(token))
+					ctx.NoResult();
+				else
+					ctx.Token = token;
 				return Task.CompletedTask;
 			}
 		};

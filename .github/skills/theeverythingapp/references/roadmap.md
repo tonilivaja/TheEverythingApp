@@ -10,7 +10,7 @@
 6. **Workouts** ✅ — done 2026-12-22: workout types with kind and muscle groups, a workout log with statistics by period and type, a habit filled in from the workouts, in the export and import (see [features.md](./features.md#workouts-apiworkouts))
 7. **Body log** ✅ — done 2026-12-23: measures defined by the user (name, unit, goal direction, target), measurements on any date, an overview with cards, a page per measure with statistics, chart and history, in the export and import (see [features.md](./features.md#body-log-apibody))
 8. **Deployment to Azure** — next; see [Deployment to Azure](#deployment-to-azure) below
-9. **Tests** ✅ — done 2026-12-23: `tests/TheEverythingApp.Tests` (NUnit) with unit tests of the week rules, the month and year view, deadlines, date ranges and the body log texts; service tests against PostgreSQL in Docker (Testcontainers); API tests (`WebApplicationFactory`); a global exception handler and `RuleViolationException`. Open: running them in CI (see [Infrastructure Planned](#infrastructure-planned))
+9. **Tests** ✅ — done 2026-12-23: `tests/TheEverythingApp.Tests` (NUnit) with unit tests of the week rules, the month and year view, deadlines, date ranges and the body log texts; service tests against PostgreSQL in Docker (Testcontainers); API tests (`WebApplicationFactory`); a global exception handler and `RuleViolationException`. `backend.yml` runs them since 2026-12-24
 10. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
 
 ## Frontend (Blazor)
@@ -153,7 +153,7 @@ Added to the roadmap 2026-12-23 at the owner's request. Remember the birthdays o
 **Key behaviors:**
 - List sorted by the next birthday, with the date, the weekday, the days until it, and the age when the year is known
 - Dashboard: birthdays today and in the next 14 days, like the to-do reminders
-- 29 February is shown on 28 February in years that are not leap years (to confirm with the owner)
+- 29 February is shown on 28 February in years that are not leap years (confirmed by the owner on 2026-12-24)
 - In the export and import, matched by name and date
 - No notifications: the app has no push notifications, so reminders are only on the dashboard
 
@@ -214,9 +214,7 @@ Track books — want to read, currently reading, finished.
   - Pattern: API receives upload → streams to Blob → saves URL reference in DB
   - Or: frontend requests SAS URL from API → uploads directly from browser
 - **Frontend hosting** — the Blazor WebAssembly files are served by the API's Container App (see [Frontend (Blazor)](#frontend-blazor)); no separate frontend hosting
-- **CI/CD expansion** — Docker build + push to ACR + deploy to Container Apps (not started; `backend.yml` only restores and builds)
-- **Tests in CI** — `backend.yml` builds the test project but does not run `dotnet test`. GitHub's Linux runners have Docker, so the database and API tests can run there too
-- **The token is also accepted in an `Authorization: Bearer` header** — found by `ApiTests.A_bearer_header_is_ignored` on 2026-12-23 (marked `[Ignore]`). Without the `jwt` cookie, `OnMessageReceived` sets no token, and the JwtBearer handler then reads the `Authorization` header. The token is still validated, so only a valid token works. Fix: call `ctx.NoResult()` when there is no cookie. Changes the auth setup, so it needs the owner's approval
+- **CI/CD expansion** — Docker build + push to ACR + deploy to Container Apps (not started; `backend.yml` only restores, builds and runs the tests)
 - **Staging environment** — a second Container App (it contains both the API and the frontend)
 
 ## Decisions Made

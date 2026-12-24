@@ -55,10 +55,7 @@ public class ApiTests
 		Assert.That(me!.Username, Is.EqualTo("tester"));
 	}
 
-	// Fails: without the cookie, OnMessageReceived sets no token, and the JWT handler then reads the Authorization
-	// header. Fixing it changes the auth setup (Program.cs), which needs the owner's approval; see roadmap.md.
 	[Test]
-	[Ignore("Known issue: the API accepts the token in an Authorization: Bearer header.")]
 	public async Task A_bearer_header_is_ignored()
 	{
 		var login = await RegisterAndLoginAsync();

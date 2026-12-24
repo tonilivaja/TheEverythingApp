@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "tests/**"
       - ".github/workflows/backend.yml"
       - "nuget.config"
       - "Directory.Packages.props"
@@ -13,6 +14,7 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "tests/**"
       - ".github/workflows/backend.yml"
       - "nuget.config"
       - "Directory.Packages.props"
@@ -42,3 +44,7 @@ jobs:
 
       - name: Build
         run: dotnet build --no-restore --configuration Release
+
+      # The tests in Integration/ start PostgreSQL in Docker (Testcontainers); ubuntu-latest has Docker.
+      - name: Test
+        run: dotnet test --no-build --configuration Release

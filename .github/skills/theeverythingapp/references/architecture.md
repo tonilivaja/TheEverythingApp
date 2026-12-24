@@ -11,7 +11,7 @@ TheEverythingApp/
 ├── nuget.config                 # Package source: company Artifactory proxy of nuget.org
 ├── .github/
 │   ├── workflows/
-│   │   └── backend.yml          # CI: restore + build on push/PR to main
+│   │   └── backend.yml          # CI: restore + build + test on push/PR to main
 │   └── skills/
 │       └── theeverythingapp/    # This skill
 ├── docker/
@@ -109,7 +109,7 @@ Packages are restored from the company Artifactory proxy of nuget.org, configure
 ## Authentication
 
 - JWT, delivered in an httpOnly cookie named `jwt` — never in a response body and never in an `Authorization` header
-- The JwtBearer handler is still used for validation; `OnMessageReceived` in `Program.cs` sets the token from `Request.Cookies["jwt"]`. A token sent as `Authorization: Bearer ...` is meant to be ignored, but is accepted when there is no cookie (known issue, see [roadmap.md](./roadmap.md#infrastructure-planned))
+- The JwtBearer handler is still used for validation; `OnMessageReceived` in `Program.cs` sets the token from `Request.Cookies["jwt"]`. Without the cookie it calls `ctx.NoResult()`, so a token sent as `Authorization: Bearer ...` is ignored (covered by `ApiTests.A_bearer_header_is_ignored`)
 - Cookie options (set in `AuthController.SetJwtCookie`): `HttpOnly`, `Secure`, `SameSite=Strict`, expires after 60 days. The cookie lifetime is hard-coded and separate from `Jwt:ExpiryMinutes`; both are 60 days (86400 minutes) since 2026-12-22
 - HMAC-SHA256 signing
 - Token claims: `sub` (user ID), `unique_name` (username), `jti`

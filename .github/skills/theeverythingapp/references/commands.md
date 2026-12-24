@@ -41,7 +41,7 @@ The output contains the Web files in `wwwroot/`, including the caching service w
 https://localhost:7126/scalar/v1
 ```
 
-Protected endpoints need the `jwt` cookie: call `POST /api/auth/login` first from the same browser session. An `Authorization: Bearer` header is not meant to be used (it works at the moment, see the known issue in [roadmap.md](./roadmap.md#infrastructure-planned)).
+Protected endpoints need the `jwt` cookie: call `POST /api/auth/login` first from the same browser session. An `Authorization: Bearer` header is ignored.
 
 ### Check DB via psql (inside container)
 ```

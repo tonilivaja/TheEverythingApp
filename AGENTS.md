@@ -48,7 +48,7 @@ These are covered in full by the skill; they are repeated here because getting t
 
 - **Projects**: the code is in `src/`: four backend projects (`Contracts`, `Application`, `Infrastructure`, `WebAPI`) and the frontend `Web`. `tests/TheEverythingApp.Tests` has the NUnit tests.
 - **Frontend**: `Web` is Blazor WebAssembly (PWA) with MudBlazor. The WebAPI serves it from the same origin, and it references only `Contracts`, for the DTOs. The app shell, the auth pages, the dashboard, the Habits pages, the Workouts pages, the Body log pages, the To-do pages and Settings exist; open items are in [roadmap.md](.github/skills/theeverythingapp/references/roadmap.md#status).
-- **Auth is cookie-based**: login sets an httpOnly `jwt` cookie and the API reads the token only from that cookie. The token is never in a response body. An `Authorization: Bearer` header is meant to be ignored, but is accepted at the moment when there is no cookie (known issue, see [roadmap.md](.github/skills/theeverythingapp/references/roadmap.md#infrastructure-planned)).
+- **Auth is cookie-based**: login sets an httpOnly `jwt` cookie and the API reads the token only from that cookie. The token is never in a response body. An `Authorization: Bearer` header is ignored.
 - **Local dev**: start the API with `--launch-profile https` (`https://localhost:7126`). The frontend is at `https://localhost:7126/`. The Scalar UI at `https://localhost:7126/scalar/v1` calls the API directly.
 - **Prerequisites and first-time setup** (.NET 10 SDK, Docker Desktop, the `dotnet-ef` tool, the trusted HTTPS dev certificate) are in [`README.md`](README.md).
 
@@ -155,6 +155,6 @@ Running the app to check a change by hand is allowed but not required. You may s
 
 ## CI
 
-[`.github/workflows/backend.yml`](.github/workflows/backend.yml) restores and builds the solution in Release on pushes and pull requests to `main` that touch `src/**`, the workflow file, `nuget.config`, `Directory.Packages.props`, or `Directory.Build.props`. It does not run tests or deploy yet. The Blazor project `src/TheEverythingApp.Web` is in the solution, so the same workflow builds it.
+[`.github/workflows/backend.yml`](.github/workflows/backend.yml) restores and builds the solution in Release and runs `dotnet test` on pushes and pull requests to `main` that touch `src/**`, `tests/**`, the workflow file, `nuget.config`, `Directory.Packages.props`, or `Directory.Build.props`. The `ubuntu-latest` runner has Docker, so the tests in `Integration/` run there too. It does not deploy yet. The Blazor project `src/TheEverythingApp.Web` is in the solution, so the same workflow builds it.
 
 GitHub runners cannot reach the company Artifactory in `nuget.config`, so the restore step runs `dotnet restore --source https://api.nuget.org/v3/index.json`, which replaces the sources from `nuget.config` for that command. Locally, restore still uses Artifactory, because the company network blocks `api.nuget.org`.
