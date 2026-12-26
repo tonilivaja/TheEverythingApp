@@ -1,11 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using TheEverythingApp.Application.Features.Auth;
+using TheEverythingApp.Application.Features.Birthdays;
 using TheEverythingApp.Application.Features.Data;
 using TheEverythingApp.Application.Features.Habits;
 using TheEverythingApp.Application.Features.Todos;
 using TheEverythingApp.Application.Features.Body;
 using TheEverythingApp.Application.Features.Workouts;
 using TheEverythingApp.Infrastructure.Features.Auth;
+using TheEverythingApp.Infrastructure.Features.Birthdays;
 using TheEverythingApp.Infrastructure.Features.Data;
 using TheEverythingApp.Infrastructure.Features.Habits;
 using TheEverythingApp.Infrastructure.Features.Todos;
@@ -25,6 +27,7 @@ public static class ServiceCollectionExtension
 		services.AddScoped<ITodoService, TodoService>();
 		services.AddScoped<IWorkoutService, WorkoutService>();
 		services.AddScoped<IBodyService, BodyService>();
+		services.AddScoped<IBirthdayService, BirthdayService>();
 
 		return services;
 	}

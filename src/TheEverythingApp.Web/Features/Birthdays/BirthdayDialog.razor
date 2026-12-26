@@ -1,0 +1,158 @@
+@using System.ComponentModel.DataAnnotations
+@inject BirthdaysClient Birthdays
+
+@* Creates a birthday when Birthday is null, otherwise edits it. Closes with the saved BirthdayResponse. *@
+<MudDialog>
+	<DialogContent>
+		<EditForm id="birthday-form" Model="_model" OnValidSubmit="SaveAsync">
+			<DataAnnotationsValidator />
+
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Name" For="@(() => _model.Name)" Label="Name"
+				HelperText="2 to 50 characters" AutoFocus="true" Class="mb-3" />
+
+			<div class="d-flex flex-wrap gap-3 mb-1">
+				<MudNumericField Variant="Variant.Outlined" Margin="Margin.Dense" T="int" @bind-Value="_model.Day" For="@(() => _model.Day)" Label="Day"
+					Min="1" Max="31" HideSpinButtons="true" Style="width: 90px" Class="flex-grow-0" />
+				<MudSelect Variant="Variant.Outlined" Margin="Margin.Dense" T="int" @bind-Value="_model.Month" Label="Month"
+					ToStringFunc="BirthdayText.MonthName" Style="min-width: 150px" Class="flex-grow-1">
+					@* The item text renders after the loop has finished. foreach gives each item its own variable; with a for loop every item would show month 13, which is empty. *@
+					@foreach (var month in Enumerable.Range(1, 12))
+					{
+						<MudSelectItem Value="month">@BirthdayText.MonthName(month)</MudSelectItem>
+					}
+				</MudSelect>
+				<MudNumericField Variant="Variant.Outlined" Margin="Margin.Dense" T="int?" @bind-Value="_model.Year" For="@(() => _model.Year)" Label="Year"
+					HelperText="Optional" HideSpinButtons="true" Style="width: 110px" Class="flex-grow-0" />
+			</div>
+			<MudText Typo="Typo.caption" Class="@($"d-block mb-3 {(DateProblem is null ? "mud-text-secondary" : "mud-error-text")}")">@DateHelp</MudText>
+
+			<MudTextField Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_model.Notes" For="@(() => _model.Notes)" Label="Notes"
+				HelperText="Optional, up to 500 characters, for example gift ideas" Lines="3" Sizing="InputSizing.Auto" MaxLines="10" Class="mb-3" />
+
+			@if (_error is not null)
+			{
+				<MudAlert Severity="Severity.Error" Dense="true">@_error</MudAlert>
+			}
+		</EditForm>
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="Cancel">Cancel</MudButton>
+		<MudButton ButtonType="ButtonType.Submit" form="birthday-form" Variant="Variant.Filled" Color="Color.Primary"
+			Disabled="_busy">Save</MudButton>
+	</DialogActions>
+</MudDialog>
+
+@code {
+	[CascadingParameter]
+	private IMudDialogInstance MudDialog { get; set; } = null!;
+
+	[Parameter]
+	public BirthdayResponse? Birthday { get; set; }
+
+	private readonly DateOnly _today = LocalDate.Today;
+	private BirthdayForm _model = new();
+	private string? _error;
+	private bool _busy;
+
+	// The same rules as the API (BirthdayService); null when the date is fine.
+	private string? DateProblem
+	{
+		get
+		{
+			if (!BirthdayCalendar.Exists(_model.Month, _model.Day))
+				return $"{_model.Day} {BirthdayText.MonthName(_model.Month)} does not exist.";
+			if (_model.Year is { } year && year >= BirthdayCalendar.MinYear)
+			{
+				if (!BirthdayCalendar.Exists(_model.Month, _model.Day, year))
+					return $"29 February {year} does not exist: {year} is not a leap year.";
+				if (new DateOnly(year, _model.Month, _model.Day) > _today)
+					return "The birthday cannot be in the future.";
+			}
+			return null;
+		}
+	}
+
+	// For example "Next birthday: In 80 days, Sun 14.03.2027. · turns 37".
+	private string DateHelp
+	{
+		get
+		{
+			if (DateProblem is { } problem)
+				return problem;
+
+			var next = BirthdayCalendar.Next(_model.Month, _model.Day, _today);
+			var leap = _model.Month == 2 && _model.Day == 29 && next.Day == 28 ? " (on 28 February: not a leap year)" : "";
+			var turns = _model.Year is >= BirthdayCalendar.MinYear ? $" · {BirthdayText.Turns(BirthdayCalendar.AgeOn(_model.Year, next))}" : "";
+			return $"Next birthday: {BirthdayText.WhenWithDate(next, next.DayNumber - _today.DayNumber)}{leap}{turns}";
+		}
+	}
+
+	protected override void OnInitialized()
+	{
+		if (Birthday is not null)
+		{
+			_model = new BirthdayForm
+			{
+				Name = Birthday.Name,
+				Day = Birthday.Day,
+				Month = Birthday.Month,
+				Year = Birthday.Year,
+				Notes = Birthday.Notes
+			};
+		}
+	}
+
+	private void Cancel() => MudDialog.Cancel();
+
+	private async Task SaveAsync()
+	{
+		if (DateProblem is { } problem)
+		{
+			_error = problem;
+			return;
+		}
+
+		_busy = true;
+		_error = null;
+
+		var name = _model.Name.Trim();
+		var notes = string.IsNullOrWhiteSpace(_model.Notes) ? null : _model.Notes.Trim();
+
+		try
+		{
+			var saved = Birthday is null
+				? await Birthdays.CreateAsync(new CreateBirthdayRequest(name, _model.Month, _model.Day, _model.Year, notes))
+				: await Birthdays.UpdateAsync(Birthday.Id, new UpdateBirthdayRequest(name, _model.Month, _model.Day, _model.Year, notes));
+
+			MudDialog.Close(DialogResult.Ok(saved));
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	// The rules repeat the ones on CreateBirthdayRequest and UpdateBirthdayRequest in Contracts.
+	private class BirthdayForm
+	{
+		[Required(ErrorMessage = "Enter a name.")]
+		[MinLength(2, ErrorMessage = "A name must be at least 2 characters.")]
+		[MaxLength(50, ErrorMessage = "A name cannot exceed 50 characters.")]
+		public string Name { get; set; } = string.Empty;
+
+		[Range(1, 31, ErrorMessage = "A day must be between 1 and 31.")]
+		public int Day { get; set; } = 1;
+
+		public int Month { get; set; } = 1;
+
+		[Range(BirthdayCalendar.MinYear, 9999, ErrorMessage = "A year must be 1900 or later.")]
+		public int? Year { get; set; }
+
+		[MaxLength(500, ErrorMessage = "Notes cannot exceed 500 characters.")]
+		public string? Notes { get; set; }
+	}
+}

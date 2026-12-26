@@ -41,8 +41,9 @@ Single-user authentication. No refresh tokens: a session lasts 60 days (`Jwt:Exp
 - **Page header** (`Common/PageHeader.razor`): every page starts with it: an optional back link, the title, an optional subtitle, and the page's buttons on the right
 - **Theme** (`Layout/AppTheme.cs`, `wwwroot/css/app.css`, decided 2026-12-22): neutral grays (the Tailwind "zinc" scale), a near-black primary color (white in dark mode) for filled buttons and the logo, green and red only for status, blue for today. White page, light-gray sidebar, cards with a 1 px border and a faint shadow, 6 px corners, the device's system font at 14 px, buttons without capital letters. Light or dark follows the device setting (`MudThemeProvider` with `GetSystemDarkModeAsync` on first render and `ObserveSystemDarkModeChange`), including the loading screen
 - **Top bar** (only when signed in; the sign-in and register pages show the logo above their card): a button that shows or hides the sidebar, breadcrumbs for the current page ("Habits / Month view", set in `MainLayout.Breadcrumbs` from the address), and today's date (hidden on phones)
-- **Sidebar** (`MudDrawer`, only when signed in): the logo (`Layout/AppLogo.razor`) and "Everything" at the top; Dashboard under "Overview", Month view, Year view and Habits under "Habits", Workouts and Workout types under "Training", Body log and Measures under "Body", To-do and Archived under "Tasks", Settings under "Account"; at the bottom the user's initial and name with a sign-out button. `DrawerVariant.Responsive` with `DrawerClipMode.Never`: full window height next to the top bar on wide screens, an overlay on narrow screens
-- `/` (`Pages/Home.razor`, "Dashboard"): loads the active habits, `GET /api/habits/stats`, the entries of the current week and `GET /api/todos` in parallel. The habits and the to-dos load and fail independently
+- **Sidebar** (`MudDrawer`, only when signed in): the logo (`Layout/AppLogo.razor`) and "Everything" at the top; Dashboard under "Overview", Month view, Year view and Habits under "Habits", Workouts and Workout types under "Training", Body log and Measures under "Body", To-do and Archived under "Tasks", Birthdays under "People", Settings under "Account"; at the bottom the user's initial and name with a sign-out button. `DrawerVariant.Responsive` with `DrawerClipMode.Never`: full window height next to the top bar on wide screens, an overlay on narrow screens
+- `/` (`Pages/Home.razor`, "Dashboard"): loads the active habits, `GET /api/habits/stats`, the entries of the current week, `GET /api/todos` and `GET /api/birthdays` in parallel. The habits, the to-dos and the birthdays load and fail independently
+  - At the top, `BirthdayNotice` (`Web/Features/Birthdays/`): the birthdays today and in the next 3 days (`BirthdayText.NoticeDays`), earliest first, each with "Today" or "Tomorrow, Fri 25.12.2026." and "turns 30" when the year is known, and a link to `/birthdays`. Green when the first one is today, blue otherwise; nothing is shown when there are none. A failed load shows a one-line error
   - Four numbers: logged today (habits with an entry today, done or not done, of all active habits), on track this week (green week summaries of the habits with a goal; the note counts the red ones), the average `GoalRateLast7Days`, and the best `CurrentWeekStreak` with the habit's name
   - "This week": a table with one row per habit and one column per day (Monday to Sunday, today highlighted): ✓, ✗, the amount, or "–" for a past day without an entry, green or red as in the month view; the last column is the week summary from `MonthGrid.Summarize` as a status label. Rows follow the habit order. A day up to today can be tapped, with the same behavior as in the month view (`HabitActions.EditDayAsync`); after a change the whole page loads again, so the numbers update. A dot marks an entry with notes
   - "To-do": four numbers about the open to-dos, each a link to `/todos`, shown when there is at least one open to-do: Overdue (red when not 0; the note gives the oldest deadline), Due today (amber when not 0; the note counts the high-priority ones), Next 7 days (tomorrow to a week from today, the same as the group on the To-do page; the note gives the next deadline), and High priority of all open to-dos (the note counts the open to-dos without a deadline). Counted in `Home.razor` (`Count`) from the same `GET /api/todos` call
@@ -148,6 +149,13 @@ In `Web/Features/Body/`. All API calls go through `BodyClient`; texts, colors an
 - `LogMeasurementsDialog`: a date (up to today) and one field per measure (all active measures on `/body`, one on a measure's page), each with the last value and its date below. Empty fields are not saved; one Notes field (up to 200) is saved with every value entered. A measure that already has a measurement on that date gets the new value
 - `MeasurementDialog`: date, value and notes of one measurement; Delete
 - `BodyMeasureDialog`: name (2 to 30), unit (up to 10, required), goal (No direction, Lower is better, Higher is better), target (only with a goal), Active (only when editing)
+
+### Birthdays page
+
+In `Web/Features/Birthdays/`. All API calls go through `BirthdaysClient`; the next date, the sorting and the texts are in `BirthdayText` (using `BirthdayCalendar` from `Contracts`). In the sidebar under "People". Added 2026-12-24.
+
+- `/birthdays` (`BirthdaysPage`): New birthday; one table sorted by the next birthday (today first), then by name: the name with the notes below it, the birthday ("14 March 1990", or "14 March" without a year), the next one ("In 80 days" with the date and "turns 37"; "Today", "Tomorrow" or "In 3 days" as a label for the ones the dashboard shows, and those rows are highlighted), the current age ("–" without a year), and a menu with Edit and Delete (asks first). On phones the birthday column is shown under the name and the age column is hidden. Empty state without birthdays
+- `BirthdayDialog`: name (2 to 50), day, month (a list of the month names), year (optional), notes (up to 500). Below the date, the next birthday with the date and the age, or the problem: a date that does not exist ("31 April does not exist."), 29 February of a year that is not a leap year, or a birthday in the future. Save is checked against the same rules before the request
 
 ## Habits (`/api/habits`)
 
@@ -328,6 +336,34 @@ All endpoints with an id return `404` when it does not exist. `BodyMeasureRespon
 
 ---
 
+## Birthdays (`/api/birthdays`)
+
+Birthdays of family and friends. Added 2026-12-24.
+
+**Entities** (`Application/Features/Birthdays/`):
+- `Birthday` — `Id (private set)`, `Name` (2 to 50; not unique, two people can have the same name), `Month` (1 to 12), `Day` (1 to 31), `Year?` (the birth year, 1900 or later, not in the future), `Notes?` (max 500, for example gift ideas), `CreatedAt`
+
+**Rules** (`Contracts/Features/Birthdays/BirthdayCalendar.cs`, shared by the API and the client):
+- The date must exist: 31 April does not, 29 February does without a year or with a leap year (`Exists`). A year in the future is rejected; the API allows one day ahead, because it uses the UTC date and the user's local date can be a day later
+- The next birthday is today or later (`Next`). 29 February is on 28 February in years that are not leap years (owner's decision 2026-12-24)
+- The age is the age on the next birthday (`AgeOn`); null without a year
+
+**Endpoints:**
+| Method | Route | Auth | Description |
+|---|---|---|---|
+| GET | `/api/birthdays` | Yes | All birthdays, by month, day and name. The next date and the age depend on the user's local date, so the client computes them |
+| GET | `/api/birthdays/{id}` | Yes | One birthday |
+| POST | `/api/birthdays` | Yes | `CreateBirthdayRequest(Name, Month, Day, Year?, Notes?)`. `201`; `400` with `{ message }` when the date does not exist or is in the future |
+| PUT | `/api/birthdays/{id}` | Yes | `UpdateBirthdayRequest(Name, Month, Day, Year?, Notes?)`. `400` as for POST |
+| DELETE | `/api/birthdays/{id}` | Yes | `204` |
+
+All endpoints with an id return `404` when it does not exist. `BirthdayResponse(Id, Name, Month, Day, Year?, Notes?, CreatedAt)`. Name and notes are trimmed; empty notes are stored as null.
+
+**Migrations applied:**
+- `AddBirthdays` (2026-12-24) — `Birthdays` table
+
+---
+
 ## Data (`/api/data`)
 
 Export and import of all habit data, workouts and to-dos as a JSON file, for backups and for moving data. No tables of its own: `DataService` (`Infrastructure/Features/Data/`) reads and writes habits, entries, workout types, workouts and to-dos.
@@ -346,7 +382,8 @@ Export and import of all habit data, workouts and to-dos as a JSON file, for bac
 - `ExportWorkoutType(Name, Kind, MuscleGroups, IsActive, CreatedAt)` — `Kind` and the muscle groups as text (`"Strength"`, `"UpperBack"`)
 - `ExportWorkout(Date, WorkoutType, DurationMinutes?, Notes?, CreatedAt)` — `WorkoutType` is the type's name
 - `ExportBodyMeasure(Name, Unit, Goal, TargetValue?, IsActive, CreatedAt, Measurements)` and `ExportBodyMeasurement(Date, Value, Notes?, CreatedAt)` — `DataExport.BodyMeasures`, added 2026-12-23, optional like `Todos`; `Goal` as text (`"Decrease"`). Export: all measures, each with its measurements from `from` to `to`. Import: measures matched by name ignoring case (a missing one is created as in the file, an existing one keeps its settings); measurements in the period matched by measure and date, replaced or skipped like entries. `ImportResult` has `BodyMeasuresCreated`, `BodyMeasurementsCreated`, `BodyMeasurementsReplaced`, `BodyMeasurementsSkipped` (all default 0, added at the end)
-- `ImportRequest(Data, From?, To?, ReplaceExisting)` — only entries and workouts of the file from `From` to `To` are imported; to-dos and workout types are always all imported
+- `ExportBirthday(Name, Month, Day, Year?, Notes?, CreatedAt)` — `DataExport.Birthdays`, added 2026-12-24, optional like `Todos`. Export: all birthdays, the dates do not apply. Import: all of them; matched by name ignoring case, day and month, replaced or skipped like to-dos; a birthday whose date does not exist (29 February 2001) is skipped. `ImportResult` has `BirthdaysCreated`, `BirthdaysReplaced`, `BirthdaysSkipped` (all default 0, added at the end)
+- `ImportRequest(Data, From?, To?, ReplaceExisting)` — only entries, workouts and measurements of the file from `From` to `To` are imported; to-dos, workout types, body measures and birthdays are always all imported
 - `ImportResult(HabitsCreated, EntriesCreated, EntriesReplaced, EntriesSkipped, HabitsWithOtherType, TodosCreated, TodosReplaced, TodosSkipped, WorkoutTypesCreated, WorkoutsCreated, WorkoutsReplaced, WorkoutsSkipped)`
 
 **Import rules:**

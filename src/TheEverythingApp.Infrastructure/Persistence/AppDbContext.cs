@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using TheEverythingApp.Application.Features.Auth;
+using TheEverythingApp.Application.Features.Birthdays;
 using TheEverythingApp.Application.Features.Body;
 using TheEverythingApp.Application.Features.Habits;
 using TheEverythingApp.Application.Features.Todos;
@@ -21,6 +22,7 @@ public class AppDbContext : DbContext
 	public DbSet<Workout> Workouts => Set<Workout>();
 	public DbSet<BodyMeasure> BodyMeasures => Set<BodyMeasure>();
 	public DbSet<BodyMeasurement> BodyMeasurements => Set<BodyMeasurement>();
+	public DbSet<Birthday> Birthdays => Set<Birthday>();
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{

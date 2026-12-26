@@ -1,0 +1,48 @@
+@inject BirthdaysClient Birthdays
+
+@* The dashboard notice: birthdays today and in the next BirthdayText.NoticeDays days. Shows nothing when there are none. *@
+@if (_error is not null)
+{
+	<MudAlert Severity="Severity.Error" Dense="true" Class="mb-6">Birthdays could not be loaded: @_error</MudAlert>
+}
+else if (_soon.Count > 0)
+{
+	<MudAlert Severity="@(_soon[0].DaysUntil == 0 ? Severity.Success : Severity.Info)" Icon="@Icons.Material.Rounded.Cake" Class="mb-6 birthday-notice">
+		<div class="birthday-notice-title">@Title</div>
+		<ul class="birthday-notice-list">
+			@foreach (var upcoming in _soon)
+			{
+				<li>
+					<strong>@upcoming.Birthday.Name</strong>
+					<span>· @BirthdayText.WhenWithDate(upcoming)</span>
+					@if (upcoming.Age is not null)
+					{
+						<span>· @BirthdayText.Turns(upcoming.Age)</span>
+					}
+				</li>
+			}
+		</ul>
+		<MudLink Href="birthdays" Typo="Typo.body2">All birthdays</MudLink>
+	</MudAlert>
+}
+
+@code {
+	private List<UpcomingBirthday> _soon = [];
+	private string? _error;
+
+	private string Title =>
+		_soon.All(u => u.DaysUntil == 0) ? (_soon.Count == 1 ? "Birthday today" : "Birthdays today")
+		: _soon.Count == 1 ? "Upcoming birthday" : "Upcoming birthdays";
+
+	protected override async Task OnInitializedAsync()
+	{
+		try
+		{
+			_soon = BirthdayText.Soon(await Birthdays.GetAllAsync(), LocalDate.Today);
+		}
+		catch (ApiException ex)
+		{
+			_error = ex.Message;
+		}
+	}
+}

@@ -3,7 +3,7 @@
 A personal assistant app for a single user. It currently tracks habits; more features are planned.
 
 - **Backend**: .NET 10 Web API with PostgreSQL, in `src/`
-- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration, the dashboard, the Habits pages, the Workouts pages, the Body log pages, the To-do pages and Settings (password, export and import).
+- **Frontend**: Blazor WebAssembly, in `src/`, served by the API. It has sign-in, registration, the dashboard, the Habits pages, the Workouts pages, the Body log pages, the To-do pages, the Birthdays page and Settings (password, export and import).
 
 This file explains how to run and use the app on a local Windows machine. Project internals are documented in [AGENTS.md](AGENTS.md) and the skill it links to.
 
@@ -146,18 +146,29 @@ Open **To-do** in the sidebar.
 - **Delete**: the menu → **Delete**. This cannot be undone.
 - **Reminders**: the dashboard lists open to-dos that are overdue or due in the next 3 days. Check one there to complete it. The app sends no notifications.
 
+### Birthdays
+
+Open **Birthdays** in the sidebar, under People.
+
+- **Add a birthday**: **New birthday**. Enter the name (2 to 50 characters), the day and the month, and optionally the year and notes (up to 500 characters, for example gift ideas). Below the date, the dialog shows when the next birthday is and how old the person turns. A date that does not exist, such as 31 April, cannot be saved; 29 February can be saved without a year or with a leap year. The year cannot be in the future.
+- **The list** is sorted by the next birthday, today first. It shows the date, how many days until the next birthday, the age the person turns and the current age (only with a year). The birthdays the dashboard shows are highlighted.
+- **29 February**: in years that are not leap years, the birthday is shown on 28 February.
+- **Change or delete**: the menu (⋮) → **Edit** or **Delete**. Delete asks first.
+- **Reminders**: the dashboard shows a notice at the top for birthdays today and in the next 3 days. The app sends no notifications.
+
 ### Settings
 
 Open **Settings** in the sidebar.
 
 - **Change your password**: enter the current password and the new one (at least 6 characters) twice. Devices that are already signed in stay signed in until their session ends.
-- **Export**: choose a period (all dates, this week, last week, this month, last month, this year, last year, or custom dates) and **Download**. The file is a JSON file with all your habits and their entries and your workouts and body measurements in that period, and all your workout types, body measures and to-dos, including archived to-dos (the period does not apply to them). Keep it as a backup.
+- **Export**: choose a period (all dates, this week, last week, this month, last month, this year, last year, or custom dates) and **Download**. The file is a JSON file with all your habits and their entries and your workouts and body measurements in that period, and all your workout types, body measures, birthdays and to-dos, including archived to-dos (the period does not apply to them). Keep it as a backup.
 - **Import**: **Choose file** and pick a file exported from this app. The page shows what is in it. Choose which period of the file to import, and whether an entry in the file replaces an entry you already have on the same date (otherwise your entry is kept). Then **Import**.
   - Habits are matched by name. A habit you do not have is created as it is in the file. A habit you have keeps its settings; only its entries are imported.
   - A habit in the file with the same name as one of yours but another tracking type (for example Binary and Quantified) is not imported. The page names it.
   - To-dos are all imported, whatever the period. A to-do with the same title and creation time as one you have is the same to-do: it is replaced when you chose to replace, otherwise kept. A to-do in the file that was archived more than 7 days ago is deleted after the import.
   - Workout types are matched by name; a type you do not have is created. Workouts in the period are imported; a workout with the same type, date and creation time as one you have is the same workout (replaced or kept, as for to-dos). The habit filled in from workouts is not imported when you already have one.
   - Body measures are matched by name; a measure you do not have is created. Measurements in the period are imported; a measurement of the same measure on the same date as one you have is replaced or kept, as for entries.
+  - Birthdays are all imported, whatever the period. A birthday with the same name, day and month as one you have is the same birthday: replaced when you chose to replace, otherwise kept. A birthday on a date that does not exist (29 February of a year that is not a leap year) is skipped.
   - The import is complete or nothing is imported. A file can be up to 20 MB.
 
 ### API browser

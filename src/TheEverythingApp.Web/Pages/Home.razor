@@ -6,11 +6,13 @@
 
 <PageTitle>Dashboard</PageTitle>
 
-<PageHeader Title="Dashboard" Subtitle="Your habits this week and the to-dos that are due.">
+<PageHeader Title="Dashboard" Subtitle="Upcoming birthdays, your habits this week and the to-dos that are due.">
 	<Actions>
 		<MudButton Href="habits/month" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.CalendarMonth">Open month view</MudButton>
 	</Actions>
 </PageHeader>
+
+<BirthdayNotice />
 
 @if (_loadError is not null)
 {

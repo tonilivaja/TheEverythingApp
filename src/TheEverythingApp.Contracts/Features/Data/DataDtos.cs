@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using TheEverythingApp.Contracts.Common;
+using TheEverythingApp.Contracts.Features.Birthdays;
 using TheEverythingApp.Contracts.Features.Body;
 using TheEverythingApp.Contracts.Features.Habits;
 using TheEverythingApp.Contracts.Features.Todos;
@@ -9,7 +10,8 @@ using TheEverythingApp.Contracts.Features.Workouts;
 namespace TheEverythingApp.Contracts.Features.Data;
 
 // The export file (GET /api/data/export) and the body of an import. The file has no database ids: on import,
-// habits and workout types are matched by name, to-dos by title and creation time, workouts by type, date and creation time. Enums are written as text, so the file stays readable and does not depend on
+// habits and workout types are matched by name, to-dos by title and creation time, workouts by type, date and creation time,
+// birthdays by name, day and month. Enums are written as text, so the file stays readable and does not depend on
 // the order of the enum values.
 public record DataExport(
 	// Raised when the format changes in a way that older files cannot be read with.
@@ -28,7 +30,9 @@ public record DataExport(
 	// The workouts from From to To. Null in files exported before workouts existed.
 	List<ExportWorkout>? Workouts = null,
 	// All body measures, each with its measurements from From to To. Null in files exported before the body log existed.
-	List<ExportBodyMeasure>? BodyMeasures = null)
+	List<ExportBodyMeasure>? BodyMeasures = null,
+	// All birthdays; the date range does not apply to them. Null in files exported before birthdays existed.
+	List<ExportBirthday>? Birthdays = null)
 {
 	public const int CurrentFormatVersion = 1;
 }
@@ -162,15 +166,35 @@ public record ExportBodyMeasurement(
 
 	DateTime CreatedAt);
 
+public record ExportBirthday(
+	[Required]
+	[MinLength(2, ErrorMessage = "A birthday name must be at least 2 characters.")]
+	[MaxLength(50, ErrorMessage = "A birthday name cannot exceed 50 characters.")]
+	string Name,
+
+	[Range(1, 12, ErrorMessage = "A birthday month must be between 1 and 12.")]
+	int Month,
+
+	[Range(1, 31, ErrorMessage = "A birthday day must be between 1 and 31.")]
+	int Day,
+
+	[Range(BirthdayCalendar.MinYear, 9999, ErrorMessage = "A birth year must be 1900 or later.")]
+	int? Year,
+
+	[MaxLength(500, ErrorMessage = "Birthday notes cannot exceed 500 characters.")]
+	string? Notes,
+
+	DateTime CreatedAt);
+
 public record ImportRequest(
 	[Required]
 	DataExport Data,
 	// Only entries and workouts from From to To (both included) are imported; null means no limit on that side.
-	// To-dos and workout types are always all imported.
+	// To-dos, workout types, body measures and birthdays are always all imported.
 	DateOnly? From,
 	DateOnly? To,
-	// True: an entry in the file replaces an existing entry of the same habit on the same date, and a to-do or a
-	// workout replaces the existing one it matches.
+	// True: an entry in the file replaces an existing entry of the same habit on the same date, and a to-do, a
+	// workout or a birthday replaces the existing one it matches.
 	// False: existing entries and to-dos are kept and those in the file are skipped.
 	bool ReplaceExisting);
 
@@ -194,4 +218,8 @@ public record ImportResult(
 	int BodyMeasurementsCreated = 0,
 	int BodyMeasurementsReplaced = 0,
 	// Measurements on a date that already has one for the same measure (ReplaceExisting false).
-	int BodyMeasurementsSkipped = 0);
+	int BodyMeasurementsSkipped = 0,
+	int BirthdaysCreated = 0,
+	int BirthdaysReplaced = 0,
+	// Birthdays that already exist (ReplaceExisting false), or whose date does not exist, such as 29 February 2027.
+	int BirthdaysSkipped = 0);

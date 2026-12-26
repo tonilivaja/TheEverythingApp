@@ -11,7 +11,8 @@
 7. **Body log** ✅ — done 2026-12-23: measures defined by the user (name, unit, goal direction, target), measurements on any date, an overview with cards, a page per measure with statistics, chart and history, in the export and import (see [features.md](./features.md#body-log-apibody))
 8. **Deployment to Azure** — next; see [Deployment to Azure](#deployment-to-azure) below
 9. **Tests** ✅ — done 2026-12-23: `tests/TheEverythingApp.Tests` (NUnit) with unit tests of the week rules, the month and year view, deadlines, date ranges and the body log texts; service tests against PostgreSQL in Docker (Testcontainers); API tests (`WebApplicationFactory`); a global exception handler and `RuleViolationException`. `backend.yml` runs them since 2026-12-24
-10. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
+10. **Birthdays** ✅ — done 2026-12-24: name, day and month, optional year and notes; a page sorted by the next birthday with the age; a notice on the dashboard for today and the next 3 days; 29 February on 28 February in years that are not leap years; in the export and import (see [features.md](./features.md#birthdays-apibirthdays))
+11. **Next slice** — see [Ideas for the next slice](#ideas-for-the-next-slice) below
 
 ## Frontend (Blazor)
 
@@ -119,7 +120,7 @@ Agreed with the owner on 2026-12-22. The hosting decisions are in [Frontend (Bla
 
 Recorded 2026-12-22; the owner chose to do them after the items above.
 
-- **New feature domains** from the list below (Body Log is done). On 2026-12-23 the owner named Utility Bills and Birthdays as the ones missing most. Supplements overlaps with a Binary habit with labels (the owner tracks supplements that way); decide whether it is still needed and how it would differ
+- **New feature domains** from the list below (Body Log and Birthdays are done). On 2026-12-23 the owner named Utility Bills and Birthdays as the ones missing most; Utility Bills is next, after the owner answers the open questions in [Utility Bills](#utility-bills). Supplements overlaps with a Binary habit with labels (the owner tracks supplements that way); decide whether it is still needed and how it would differ
 - Done 2026-12-23: charts on the habit details page, and notes on done or not done days (press and hold a cell, or Edit in the history); see [features.md](./features.md#habits-pages)
 
 ## Planned Feature Domains
@@ -142,20 +143,17 @@ Track monthly bills by type (electricity, water, gas, internet, etc.).
 - History: all bills for a given type over time
 - PDF receipts: upload to Azure Blob Storage, save URL reference in DB
 
+**Open questions for the owner** (asked 2026-12-24, before building it):
+1. Only the amount per bill, or the consumption as well (meter reading or kWh)? The unit in the sketch is only useful with consumption
+2. Due dates with reminders on the dashboard, like to-dos, or only paid or not paid per month?
+3. Are all bills monthly, or are some every two months, quarterly or yearly? "One bill per type per month" does not fit those
+4. PDF receipts: leave them out of the first version (Blob Storage exists only after the deployment), or store them in PostgreSQL?
+5. Euro only?
+
 ---
 
 ### Birthdays
-Added to the roadmap 2026-12-23 at the owner's request. Remember the birthdays of family and friends and see the next ones coming.
-
-**Data model sketch:**
-- `Birthday` — Name, Month, Day, Year? (unknown year allowed), Notes? (for example gift ideas), IsActive
-
-**Key behaviors:**
-- List sorted by the next birthday, with the date, the weekday, the days until it, and the age when the year is known
-- Dashboard: birthdays today and in the next 14 days, like the to-do reminders
-- 29 February is shown on 28 February in years that are not leap years (confirmed by the owner on 2026-12-24)
-- In the export and import, matched by name and date
-- No notifications: the app has no push notifications, so reminders are only on the dashboard
+Done 2026-12-24, see [features.md](./features.md#birthdays-apibirthdays). Built as the sketch, with these changes: no `IsActive` (a birthday that is no longer wanted is deleted); the dashboard shows a notice for today and the next 3 days instead of a 14-day list (owner's request 2026-12-24); names do not have to be unique.
 
 ---
 
@@ -237,6 +235,7 @@ Track books — want to read, currently reading, finished.
 | Split weeks in the month view | Judged as the whole Monday to Sunday week, shown in both months | Owner's decision 2026-12-22. A goal scaled to the days shown (4 × 3/7) would be rounded arbitrarily and disagree with the week streaks |
 | Year view | One row per month; weeks on track for habits with a weekly goal, a week counting in the month of its Thursday; average per day for amounts | Owner's decision 2026-12-22 |
 | Test framework | NUnit, one test project for unit, database and API tests | Owner's decision 2026-12-23: the owner uses NUnit at work |
+| Birthdays | The next birthday and the age are computed in the browser from the user's local date (`BirthdayCalendar` in `Contracts`); the API stores only day, month and the optional year. 29 February is shown on 28 February in years that are not leap years. The dashboard notice covers today and the next 3 days | Owner's decisions 2026-12-24 |
 | Body log | A separate feature (Body in the sidebar), not a habit type; measures created by the user, no fixed body parts; one measurement per measure and day; statistics from the measurements, not per day or week | Owner's decision 2026-12-23: measurements come every week or every few weeks, and there is no daily goal or streak |
 | Workouts page period | This year by default; other periods can be chosen | Owner's decision 2026-12-22 |
 | Charts | Drawn as SVG by `HabitCharts.razor`, not with `MudChart` | Decided 2026-12-23. The MudBlazor 9 chart API cannot color single points by the day's result or draw a dashed target line; the component is about 300 lines and needs no package |

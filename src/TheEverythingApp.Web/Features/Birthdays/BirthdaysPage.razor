@@ -1,0 +1,145 @@
+@page "/birthdays"
+@inject BirthdaysClient Birthdays
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>Birthdays</PageTitle>
+
+<PageHeader Title="Birthdays" Subtitle="Sorted by the next birthday. The dashboard shows the ones in the next 3 days.">
+	<Actions>
+		<MudButton StartIcon="@Icons.Material.Rounded.Add" Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync">New birthday</MudButton>
+	</Actions>
+</PageHeader>
+
+@if (_birthdays is null)
+{
+	@if (_loadError is null)
+	{
+		<MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+	}
+	else
+	{
+		<MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+		<MudButton OnClick="LoadAsync" Class="mt-2">Try again</MudButton>
+	}
+}
+else if (_birthdays.Count == 0)
+{
+	<MudPaper Outlined="true" Class="empty-state">
+		<MudIcon Icon="@Icons.Material.Rounded.Cake" Size="Size.Large" Class="mud-text-secondary" />
+		<MudText Typo="Typo.h6">No birthdays yet</MudText>
+		<MudText Typo="Typo.body2" Class="mud-text-secondary">Add one with New birthday. The year is optional; with it, the list shows the age.</MudText>
+	</MudPaper>
+}
+else
+{
+	<div class="data-table-wrap">
+		<table class="data-table birthday-table">
+			<thead>
+				<tr>
+					<th class="text-left">Name</th>
+					<th class="text-left hide-phone">Birthday</th>
+					<th class="text-left">Next</th>
+					<th class="text-right hide-phone">Age</th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody>
+				@foreach (var upcoming in _birthdays)
+				{
+					var birthday = upcoming.Birthday;
+					<tr class="@(upcoming.DaysUntil <= BirthdayText.NoticeDays ? "is-soon" : null)">
+						<td class="text-left">
+							<span class="table-strong">@birthday.Name</span>
+							<div class="table-sub phone-only">@BirthdayText.Date(birthday)</div>
+							@if (!string.IsNullOrEmpty(birthday.Notes))
+							{
+								<div class="table-sub birthday-notes">@birthday.Notes</div>
+							}
+						</td>
+						<td class="text-left hide-phone">@BirthdayText.Date(birthday)</td>
+						<td class="text-left">
+							@if (upcoming.DaysUntil <= BirthdayText.NoticeDays)
+							{
+								<span class="@(upcoming.DaysUntil == 0 ? "status status-green" : "status status-neutral")">@BirthdayText.When(upcoming.DaysUntil)</span>
+							}
+							else
+							{
+								<span>@BirthdayText.When(upcoming.DaysUntil)</span>
+							}
+							<div class="table-sub">
+								@HabitText.Date(upcoming.Date)@(upcoming.Age is null ? "" : $" · {BirthdayText.Turns(upcoming.Age)}")
+							</div>
+						</td>
+						<td class="text-right hide-phone">@(BirthdayText.CurrentAge(upcoming)?.ToString() ?? "–")</td>
+						<td class="text-right">
+							<MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+								aria-label="@($"Actions: {birthday.Name}")">
+								<MudMenuItem Icon="@Icons.Material.Rounded.Edit" OnClick="() => EditAsync(birthday)">Edit</MudMenuItem>
+								<MudMenuItem Icon="@Icons.Material.Rounded.Delete" OnClick="() => DeleteAsync(birthday)">Delete</MudMenuItem>
+							</MudMenu>
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+	<MudText Typo="Typo.caption" Class="d-block mt-2 mud-text-secondary">
+		Age is the current age. A birthday on 29 February is shown on 28 February in years that are not leap years.
+	</MudText>
+}
+
+@code {
+	private List<UpcomingBirthday>? _birthdays;
+	private string? _loadError;
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_loadError = null;
+		try
+		{
+			_birthdays = BirthdayText.ByNext(await Birthdays.GetAllAsync(), LocalDate.Today);
+		}
+		catch (ApiException ex)
+		{
+			_birthdays = null;
+			_loadError = ex.Message;
+		}
+	}
+
+	private async Task CreateAsync()
+	{
+		var parameters = new DialogParameters<BirthdayDialog> { { x => x.Birthday, null } };
+		var dialog = await Dialogs.ShowAsync<BirthdayDialog>("New birthday", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task EditAsync(BirthdayResponse birthday)
+	{
+		var parameters = new DialogParameters<BirthdayDialog> { { x => x.Birthday, birthday } };
+		var dialog = await Dialogs.ShowAsync<BirthdayDialog>($"Edit birthday: {birthday.Name}", parameters, DialogDefaults.Options);
+		if (await dialog.Result is { Canceled: false })
+			await LoadAsync();
+	}
+
+	private async Task DeleteAsync(BirthdayResponse birthday)
+	{
+		var confirmed = await Dialogs.ShowMessageBoxAsync("Delete birthday", $"Delete the birthday of '{birthday.Name}'?", yesText: "Delete", cancelText: "Cancel");
+		if (confirmed != true)
+			return;
+
+		try
+		{
+			await Birthdays.DeleteAsync(birthday.Id);
+			Snackbar.Add($"The birthday of '{birthday.Name}' was deleted.", Severity.Success);
+		}
+		catch (ApiException ex)
+		{
+			Snackbar.Add(ex.Message, Severity.Error);
+		}
+		await LoadAsync();
+	}
+}

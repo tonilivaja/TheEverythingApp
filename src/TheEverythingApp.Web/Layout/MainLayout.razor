@@ -41,6 +41,8 @@
 				<div class="app-nav-section">Tasks</div>
 				<MudNavLink Href="todos" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.TaskAlt">To-do</MudNavLink>
 				<MudNavLink Href="todos/archived" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Inventory2">Archived</MudNavLink>
+				<div class="app-nav-section">People</div>
+				<MudNavLink Href="birthdays" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Cake">Birthdays</MudNavLink>
 				<div class="app-nav-section">Account</div>
 				<MudNavLink Href="settings" Match="NavLinkMatch.All" Icon="@Icons.Material.Rounded.Settings">Settings</MudNavLink>
 			</MudNavMenu>
@@ -133,6 +135,8 @@
 			return [("To-do", null)];
 		if (path == "todos/archived")
 			return [("To-do", "todos"), ("Archived", null)];
+		if (path == "birthdays")
+			return [("Birthdays", null)];
 		if (path == "settings")
 			return [("Settings", null)];
 		return [("Dashboard", null)];

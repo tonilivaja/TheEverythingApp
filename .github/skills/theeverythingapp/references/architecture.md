@@ -49,7 +49,7 @@ Tests → Contracts, Web, Infrastructure, WebAPI
 
 | Layer | Responsibility |
 |---|---|
-| `Contracts` | Request and response records sent over HTTP, with their validation annotations, and the enums they use (`TrackingType`, `GoalDirection`). `Contracts/Common/` has validation attributes the records share (`ItemMaxLengthAttribute`). `HabitWeek` has the weekly goal rules that the API and the client both use |
+| `Contracts` | Request and response records sent over HTTP, with their validation annotations, and the enums they use (`TrackingType`, `GoalDirection`). `Contracts/Common/` has validation attributes the records share (`ItemMaxLengthAttribute`). `HabitWeek` has the weekly goal rules and `BirthdayCalendar` the birthday date rules that the API and the client both use |
 | `Application` | Entities, internal records such as `LoginResult`, service interfaces, config models |
 | `Infrastructure` | Service implementations, EF Core DbContext, migrations, EF configs, JWT, BCrypt |
 | `WebAPI` | Controllers, Program.cs, middleware config, HTTP concern only. Serves the `Web` files |
@@ -193,6 +193,12 @@ TheEverythingApp.Web/
 │       ├── Deadline.cs               # Deadline presets (in 2 days, end of next week...) and their dates
 │       ├── TodoActions.cs            # Delete confirmation, sort by priority
 │       └── TodoText.cs               # Display formats: deadline as text, priority
+│   ├── Birthdays/
+│   │   ├── BirthdaysClient.cs        # All /api/birthdays calls; throws ApiException
+│   │   ├── BirthdaysPage.razor       # /birthdays: all birthdays by the next one
+│   │   ├── BirthdayDialog.razor      # Create and edit; shows the next birthday or the date problem
+│   │   ├── BirthdayNotice.razor      # The dashboard notice: birthdays today and in the next 3 days
+│   │   └── BirthdayText.cs           # Sort by the next birthday, the notice days, display formats, age
 │   ├── Body/
 │   │   ├── BodyClient.cs             # All /api/body calls; throws ApiException
 │   │   ├── BodyPage.razor            # /body: one card per measure with latest value, change, small chart, target
@@ -215,7 +221,7 @@ TheEverythingApp.Web/
 │   ├── AppTheme.cs      # MudBlazor theme: light and dark palette, font, typography
 │   └── MainLayout.razor # MudBlazor providers, sidebar, top bar with breadcrumbs, main content; dark mode follows the device
 ├── Pages/
-│   ├── Home.razor       # "/", the dashboard: today, this week, to-dos due soon
+│   ├── Home.razor       # "/", the dashboard: birthday notice, today, this week, to-dos due soon
 │   └── NotFound.razor
 └── wwwroot/
     ├── index.html                   # Loads MudBlazor CSS/JS and registers the service worker

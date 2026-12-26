@@ -10,7 +10,7 @@ A personal assistant hobby app for tracking habits, training, diet, body status,
 
 ## Stack
 - **Backend**: .NET 10 Web API, EF Core + Npgsql (PostgreSQL), JWT auth via httpOnly cookie, Scalar (OpenAPI UI)
-- **Frontend**: Blazor WebAssembly (standalone, installable as a PWA) in `TheEverythingApp.Web`, served by the API from the same origin, with MudBlazor as the UI component library. It has the app shell, login and register, the dashboard, the Habits pages, the Workouts pages, the Body log pages, the To-do pages and Settings (see [features.md](./references/features.md#frontend)). It replaces the React + TypeScript client that was removed on 2026-12-01
+- **Frontend**: Blazor WebAssembly (standalone, installable as a PWA) in `TheEverythingApp.Web`, served by the API from the same origin, with MudBlazor as the UI component library. It has the app shell, login and register, the dashboard, the Habits pages, the Workouts pages, the Body log pages, the To-do pages, the Birthdays page and Settings (see [features.md](./references/features.md#frontend)). It replaces the React + TypeScript client that was removed on 2026-12-01
 - **Database**: PostgreSQL (Docker locally, Azure Database for PostgreSQL Flexible Server in prod)
 - **CI/CD**: GitHub Actions
 - **Hosting**: one Azure Container App for the API and the Blazor frontend (scale to zero, default Azure host name), Azure Container Registry (images)

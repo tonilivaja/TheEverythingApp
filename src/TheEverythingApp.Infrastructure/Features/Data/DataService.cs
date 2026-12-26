@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using TheEverythingApp.Application.Features.Birthdays;
 using TheEverythingApp.Application.Features.Data;
 using TheEverythingApp.Application.Features.Habits;
 using TheEverythingApp.Application.Features.Todos;
 using TheEverythingApp.Application.Features.Body;
 using TheEverythingApp.Application.Features.Workouts;
+using TheEverythingApp.Contracts.Features.Birthdays;
 using TheEverythingApp.Contracts.Features.Data;
 using TheEverythingApp.Contracts.Features.Habits;
 using TheEverythingApp.Contracts.Features.Body;
@@ -68,6 +70,15 @@ public class DataService : IDataService
 			.ToListAsync())
 			.ToLookup(x => x.BodyMeasureId);
 
+		var birthdays = await _context.Birthdays
+			.AsNoTracking()
+			.OrderBy(b => b.Month)
+			.ThenBy(b => b.Day)
+			.ThenBy(b => b.Name)
+			.ThenBy(b => b.CreatedAt)
+			.Select(b => new ExportBirthday(b.Name, b.Month, b.Day, b.Year, b.Notes, b.CreatedAt))
+			.ToListAsync();
+
 		return new DataExport(
 			DataExport.CurrentFormatVersion,
 			DateTime.UtcNow,
@@ -91,7 +102,8 @@ public class DataService : IDataService
 			bodyMeasures
 				.Select(m => new ExportBodyMeasure(m.Name, m.Unit, m.Goal, m.TargetValue, m.IsActive, m.CreatedAt,
 					bodyMeasurements[m.Id].Select(x => new ExportBodyMeasurement(x.Date, x.Value, x.Notes, x.CreatedAt)).ToList()))
-				.ToList());
+				.ToList(),
+				birthdays);
 	}
 
 	public async Task<ImportResult> ImportAsync(ImportRequest request)
@@ -193,13 +205,61 @@ public class DataService : IDataService
 		var (todosCreated, todosReplaced, todosSkipped) = await ImportTodosAsync(request.Data.Todos ?? [], request.ReplaceExisting);
 		var (typesCreated, workoutsCreated, workoutsReplaced, workoutsSkipped) = await ImportWorkoutsAsync(request);
 		var (measuresCreated, measurementsCreated, measurementsReplaced, measurementsSkipped) = await ImportBodyAsync(request);
+		var (birthdaysCreated, birthdaysReplaced, birthdaysSkipped) = await ImportBirthdaysAsync(request.Data.Birthdays ?? [], request.ReplaceExisting);
 
 		await _context.SaveChangesAsync();
 		await transaction.CommitAsync();
 
 		return new ImportResult(habitsCreated, created, replaced, skipped, otherType, todosCreated, todosReplaced, todosSkipped,
 			typesCreated, workoutsCreated, workoutsReplaced, workoutsSkipped,
-			measuresCreated, measurementsCreated, measurementsReplaced, measurementsSkipped);
+			measuresCreated, measurementsCreated, measurementsReplaced, measurementsSkipped,
+			birthdaysCreated, birthdaysReplaced, birthdaysSkipped);
+	}
+
+	// A birthday in the file is the same as an existing one when the name (ignoring case), the day and the month are
+	// the same. A birthday whose date does not exist, such as 29 February of a year that is not a leap year, is skipped.
+	private async Task<(int Created, int Replaced, int Skipped)> ImportBirthdaysAsync(List<ExportBirthday> source, bool replaceExisting)
+	{
+		var existing = await _context.Birthdays.ToListAsync();
+		int created = 0, replaced = 0, skipped = 0;
+
+		foreach (var item in source)
+		{
+			if (!BirthdayCalendar.Exists(item.Month, item.Day, item.Year))
+			{
+				skipped++;
+				continue;
+			}
+
+			var name = item.Name.Trim();
+			var birthday = existing.FirstOrDefault(b =>
+				string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase) && b.Month == item.Month && b.Day == item.Day);
+
+			if (birthday is not null)
+			{
+				if (!replaceExisting)
+				{
+					skipped++;
+					continue;
+				}
+				replaced++;
+			}
+			else
+			{
+				birthday = new Birthday { CreatedAt = ToUtc(item.CreatedAt) };
+				_context.Birthdays.Add(birthday);
+				existing.Add(birthday);
+				created++;
+			}
+
+			birthday.Name = name;
+			birthday.Month = item.Month;
+			birthday.Day = item.Day;
+			birthday.Year = item.Year;
+			birthday.Notes = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
+		}
+
+		return (created, replaced, skipped);
 	}
 
 	// Body measures are matched by name, ignoring case; a measure that does not exist is created as in the file, and an

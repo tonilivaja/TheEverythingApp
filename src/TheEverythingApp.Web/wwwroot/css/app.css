@@ -1686,6 +1686,45 @@ button.todo-title:hover {
 	flex-shrink: 0;
 }
 
+/* ── Birthdays (Features/Birthdays) and the dashboard's birthday notice ── */
+
+.birthday-notice-title {
+	font-weight: 600;
+	margin-bottom: 2px;
+}
+
+.birthday-notice-list {
+	list-style: none;
+	margin: 0 0 4px;
+	padding: 0;
+}
+
+.birthday-table td {
+	vertical-align: top;
+}
+
+.birthday-table tr.is-soon td {
+	background: color-mix(in srgb, var(--mud-palette-primary) 5%, transparent);
+}
+
+.birthday-notes {
+	white-space: pre-line;
+}
+
+.birthday-table .phone-only {
+	display: none;
+}
+
+@media (max-width: 599.98px) {
+	.birthday-table .hide-phone {
+		display: none;
+	}
+
+	.birthday-table .phone-only {
+		display: block;
+	}
+}
+
 /* ── Template: error banner and loading indicator ─────────────────────── */
 
 #blazor-error-ui {

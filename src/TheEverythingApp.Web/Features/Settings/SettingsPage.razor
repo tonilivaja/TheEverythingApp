@@ -84,12 +84,13 @@
 				<div><dt>To-dos</dt><dd>@(_file.Todos?.Count ?? 0)</dd></div>
 				<div><dt>Workouts</dt><dd>@(_file.Workouts?.Count ?? 0), @(_file.WorkoutTypes?.Count ?? 0) workout types</dd></div>
 				<div><dt>Body</dt><dd>@(_file.BodyMeasures?.Sum(m => m.Measurements.Count) ?? 0) measurements, @(_file.BodyMeasures?.Count ?? 0) measures</dd></div>
+				<div><dt>Birthdays</dt><dd>@(_file.Birthdays?.Count ?? 0)</dd></div>
 			</dl>
 
 			<DateRangeSelect Range="_importRange" Label="Import entries, workouts and measurements from" Changed="StateHasChanged" />
 			<MudText Typo="Typo.body2" Class="mt-2">@EntriesInRange of the file's entries and @WorkoutsInRange of its workouts are in this period.</MudText>
 			<MudSwitch T="bool" @bind-Value="_replaceExisting" Color="Color.Primary" Class="mt-2"
-				Label="Replace entries and measurements that already exist on the same date, and to-dos and workouts that already exist" />
+				Label="Replace entries and measurements that already exist on the same date, and to-dos, workouts and birthdays that already exist" />
 			<div>
 				<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" StartIcon="@Icons.Material.Rounded.Upload"
 					OnClick="ImportAsync" Disabled="_importBusy || !_importRange.IsValid(LocalDate.Today)">Import</MudButton>
@@ -107,6 +108,8 @@
 				@Count(result.WorkoutsReplaced, "workout replaced", "workouts replaced"), @Count(result.WorkoutsSkipped, "workout skipped", "workouts skipped") (already in the app, or without a known workout type).
 				@Count(result.BodyMeasuresCreated, "new body measure"), @Count(result.BodyMeasurementsCreated, "new measurement"),
 				@Count(result.BodyMeasurementsReplaced, "measurement replaced", "measurements replaced"), @Count(result.BodyMeasurementsSkipped, "measurement skipped", "measurements skipped") (already in the app).
+				@Count(result.BirthdaysCreated, "new birthday"), @Count(result.BirthdaysReplaced, "birthday replaced", "birthdays replaced"),
+				@Count(result.BirthdaysSkipped, "birthday skipped", "birthdays skipped") (already in the app, or with a date that does not exist).
 			</MudAlert>
 			@if (result.HabitsWithOtherType.Count > 0)
 			{

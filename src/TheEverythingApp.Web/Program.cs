@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using MudBlazor.Services;
 using TheEverythingApp.Web;
 using TheEverythingApp.Web.Features.Auth;
+using TheEverythingApp.Web.Features.Birthdays;
 using TheEverythingApp.Web.Features.Body;
 using TheEverythingApp.Web.Features.Habits;
 using TheEverythingApp.Web.Features.Settings;
@@ -42,6 +43,7 @@ builder.Services.AddScoped<SettingsClient>();
 builder.Services.AddScoped<TodosClient>();
 builder.Services.AddScoped<WorkoutsClient>();
 builder.Services.AddScoped<BodyClient>();
+builder.Services.AddScoped<BirthdaysClient>();
 
 builder.Services.AddMudServices();
 

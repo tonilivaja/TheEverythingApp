@@ -1,9 +1,11 @@
 using System.Text.Json;
+using TheEverythingApp.Contracts.Features.Birthdays;
 using TheEverythingApp.Contracts.Features.Body;
 using TheEverythingApp.Contracts.Features.Data;
 using TheEverythingApp.Contracts.Features.Habits;
 using TheEverythingApp.Contracts.Features.Todos;
 using TheEverythingApp.Contracts.Features.Workouts;
+using TheEverythingApp.Infrastructure.Features.Birthdays;
 using TheEverythingApp.Infrastructure.Features.Body;
 using TheEverythingApp.Infrastructure.Features.Data;
 using TheEverythingApp.Infrastructure.Features.Habits;
@@ -34,6 +36,7 @@ public class DataServiceTests : DatabaseTest
 		Assert.That(result.WorkoutsCreated, Is.EqualTo(2));
 		Assert.That(result.BodyMeasuresCreated, Is.EqualTo(1));
 		Assert.That(result.BodyMeasurementsCreated, Is.EqualTo(2));
+		Assert.That(result.BirthdaysCreated, Is.EqualTo(2));
 		Assert.That(Json(again), Is.EqualTo(Json(export)));
 	}
 
@@ -50,8 +53,9 @@ public class DataServiceTests : DatabaseTest
 		Assert.That((skipped.TodosCreated, skipped.TodosSkipped), Is.EqualTo((0, 2)));
 		Assert.That((skipped.WorkoutsCreated, skipped.WorkoutsSkipped), Is.EqualTo((0, 2)));
 		Assert.That((skipped.BodyMeasurementsCreated, skipped.BodyMeasurementsSkipped), Is.EqualTo((0, 2)));
-		Assert.That((replaced.EntriesReplaced, replaced.TodosReplaced, replaced.WorkoutsReplaced, replaced.BodyMeasurementsReplaced),
-			Is.EqualTo((3, 2, 2, 2)));
+		Assert.That((skipped.BirthdaysCreated, skipped.BirthdaysSkipped), Is.EqualTo((0, 2)));
+		Assert.That((replaced.EntriesReplaced, replaced.TodosReplaced, replaced.WorkoutsReplaced, replaced.BodyMeasurementsReplaced, replaced.BirthdaysReplaced),
+			Is.EqualTo((3, 2, 2, 2, 2)));
 		Assert.That(Json(await new DataService(NewContext()).ExportAsync(null, null)), Is.EqualTo(Json(export)));
 	}
 
@@ -67,8 +71,20 @@ public class DataServiceTests : DatabaseTest
 		Assert.That(result.EntriesCreated, Is.EqualTo(2));
 		Assert.That(result.WorkoutsCreated, Is.EqualTo(1));
 		Assert.That(result.BodyMeasurementsCreated, Is.EqualTo(1));
-		// To-dos and workout types are always imported, whatever the period.
+		// To-dos, workout types and birthdays are always imported, whatever the period.
 		Assert.That(result.TodosCreated, Is.EqualTo(2));
+		Assert.That(result.BirthdaysCreated, Is.EqualTo(2));
+	}
+
+	[Test]
+	public async Task A_birthday_whose_date_does_not_exist_is_skipped()
+	{
+		var export = await Service.ExportAsync(null, null);
+		var file = export with { Birthdays = [new ExportBirthday("Not leap", 2, 29, 2001, null, DateTime.UtcNow)] };
+
+		var result = await new DataService(NewContext()).ImportAsync(new ImportRequest(file, null, null, false));
+
+		Assert.That((result.BirthdaysCreated, result.BirthdaysSkipped), Is.EqualTo((0, 1)));
 	}
 
 	[Test]
@@ -86,7 +102,7 @@ public class DataServiceTests : DatabaseTest
 	}
 
 	// Two habits (Steps with two entries, Gym with one), two to-dos, one workout type with two workouts,
-	// one body measure with two measurements. Dates on 1.6.2026 and later in June.
+	// one body measure with two measurements, two birthdays. Dates on 1.6.2026 and later in June.
 	private async Task SeedAsync()
 	{
 		var habits = new HabitService(NewContext());
@@ -111,6 +127,10 @@ public class DataServiceTests : DatabaseTest
 		var weight = await body.CreateMeasureAsync(new CreateBodyMeasureRequest("Weight", "kg", BodyGoal.Decrease, 80));
 		await body.LogMeasurementsAsync(new LogMeasurementsRequest(D("2026-06-01"), [new(weight.Id, 84.2m, "Morning")]));
 		await body.LogMeasurementsAsync(new LogMeasurementsRequest(D("2026-06-15"), [new(weight.Id, 83.6m)]));
+
+		var birthdays = new BirthdayService(NewContext());
+		await birthdays.CreateAsync(new CreateBirthdayRequest("Anna", 3, 14, 1990, "Books"));
+		await birthdays.CreateAsync(new CreateBirthdayRequest("Marko", 2, 29, null, null));
 	}
 
 	// The export as JSON without the export time, for comparing two exports.

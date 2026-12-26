@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using TheEverythingApp.Contracts.Features.Auth;
+using TheEverythingApp.Contracts.Features.Birthdays;
 using TheEverythingApp.Contracts.Features.Body;
 
 namespace TheEverythingApp.Tests.Integration;
@@ -110,6 +111,17 @@ public class ApiTests
 
 		Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 		Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("Name must be at least 2 characters."));
+	}
+
+	[Test]
+	public async Task A_birthday_on_a_date_that_does_not_exist_is_400_with_the_message()
+	{
+		await RegisterAndLoginAsync();
+
+		var response = await _client.PostAsJsonAsync("api/birthdays", new CreateBirthdayRequest("Anna", 2, 30, null, null));
+
+		Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+		Assert.That(await MessageAsync(response), Is.EqualTo("30 February does not exist."));
 	}
 
 	[Test]
